@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>리오더자동발주</title>
+<style>
+@import url('https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css');
+*{box-sizing:border-box;margin:0;padding:0}
+/* ── 클릭 차단 방지 전역 설정 ── */
+html, body { pointer-events: auto !important; }
+button, input, select, textarea, label, a, [onclick] {
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+input[type=text], input[type=number], textarea { cursor: text; }
+:root{
+  --bg:#F7F8FA;--card:#FFFFFF;--primary:#5B7CFA;--primary-light:#EEF1FF;
+  --text:#111827;--sub:#6B7280;--line:#E5E7EB;--success:#10B981;--warn:#F59E0B;
+  --danger:#EF4444;--radius:12px;--shadow:0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04);
+}
+body{font-family:'Pretendard',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+#app{display:flex;min-height:100vh;}
+/* SIDEBAR */
+#sidebar{width:220px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:0;flex-shrink:0;position:sticky;top:0;height:100vh;z-index:10;}
+.sidebar-logo{padding:20px 20px 16px;border-bottom:1px solid var(--line);}
+.sidebar-logo h1{font-size:15px;font-weight:700;color:var(--primary);letter-spacing:-0.3px;display:flex;align-items:center;gap:7px;}
+.sidebar-logo h1 svg{flex-shrink:0;opacity:.9;}
+.sidebar-logo p{font-size:11px;color:var(--sub);margin-top:4px;padding-left:1px;}
+.sidebar-nav{padding:12px 8px;flex:1;overflow-y:auto;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--sub);font-size:13px;font-weight:500;transition:all .15s;margin-bottom:2px;}
+.nav-item:hover{background:#F3F4F6;color:var(--text);}
+.nav-item.active{background:var(--primary-light);color:var(--primary);}
+.nav-icon{width:16px;height:16px;flex-shrink:0;}
+/* MAIN */
+#main{flex:1;overflow-y:auto;padding:28px 32px;position:relative;z-index:1;}
+.page{display:none;}
+.page.active{display:block;}
+/* COMMON */
+.page-title{font-size:20px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.page-sub{font-size:13px;color:var(--sub);margin-bottom:24px;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 24px;margin-bottom:16px;}
+.card-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.row{display:flex;gap:12px;flex-wrap:wrap;}
+.col{flex:1;min-width:140px;}
+label{font-size:12px;font-weight:500;color:var(--sub);display:block;margin-bottom:4px;}
+input[type=text],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit;color:var(--text);background:var(--card);outline:none;transition:border .15s;}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);}
+textarea{resize:vertical;min-height:80px;}
+.btn{padding:8px 16px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{background:#4A6AE8;}
+.btn-outline{background:#fff;color:var(--text);border:1px solid var(--line);}
+.btn-outline:hover{background:#F9FAFB;border-color:#D1D5DB;}
+.btn-success{background:var(--success);color:#fff;}
+.btn-sm{padding:5px 12px;font-size:12px;}
+.btn-danger{background:var(--danger);color:#fff;}
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:24px;}
+.stat-card{background:var(--card);border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow);}
+.stat-label{font-size:11px;color:var(--sub);font-weight:500;margin-bottom:6px;}
+.stat-val{font-size:26px;font-weight:700;color:var(--text);}
+.stat-sub{font-size:11px;color:var(--sub);margin-top:3px;}
+/* TABLE */
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:#F9FAFB;color:var(--sub);font-size:11px;font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#FAFAFA;}
+/* BADGE */
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge-blue{background:var(--primary-light);color:var(--primary);}
+.badge-green{background:#D1FAE5;color:#065F46;}
+.badge-yellow{background:#FEF3C7;color:#92400E;}
+.badge-gray{background:#F3F4F6;color:#374151;}
+/* TOAST */
+#toast{position:fixed;bottom:24px;right:24px;background:#111827;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:500;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9999;}
+#toast.show{opacity:1;}
+/* UPLOAD */
+.upload-zone{border:2px dashed var(--line);border-radius:var(--radius);padding:40px;text-align:center;cursor:pointer;transition:all .2s;background:#FAFAFA;}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--primary);background:var(--primary-light);}
+.upload-zone svg{width:40px;height:40px;color:var(--sub);margin-bottom:12px;}
+.upload-zone p{font-size:13px;color:var(--sub);}
+.preview-img{max-height:200px;max-width:100%;border-radius:8px;object-fit:contain;border:1px solid var(--line);}
+/* MATERIAL ROW */
+.mat-row{display:grid;grid-template-columns:1fr 1fr 1fr 80px 70px 32px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);}
+.mat-row:last-child{border-bottom:none;}
+.mat-header{display:grid;grid-template-columns:1fr 1fr 1fr 80px 70px 32px;gap:8px;padding:6px 0 8px;border-bottom:1px solid var(--line);font-size:11px;font-weight:600;color:var(--sub);}
+/* EMPTY STATE */
+.empty{text-align:center;padding:60px 20px;color:var(--sub);}
+.empty-icon{width:48px;height:48px;margin:0 auto 16px;color:#D1D5DB;}
+.empty h3{font-size:15px;font-weight:600;color:#374151;margin-bottom:6px;}
+.empty p{font-size:13px;}
+/* PRODUCT CARD */
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;}
+.product-card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);cursor:pointer;transition:all .2s;}
+.product-card:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(0,0,0,0.1);}
+.product-thumb{width:100%;height:100px;background:linear-gradient(135deg,#EEF1FF,#F0FDF4);border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;font-size:28px;}
+.product-name{font-size:13px;font-weight:600;margin-bottom:3px;}
+.product-code{font-size:11px;color:var(--sub);}
+/* MESSAGE BOX */
+.msg-box{background:#F9FAFB;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.8;white-space:pre-wrap;font-family:inherit;}
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:center;justify-content:center;pointer-events:none;}
+.modal-overlay.open{display:flex;pointer-events:auto;}
+.modal{background:var(--card);border-radius:16px;padding:24px;width:90%;max-width:480px;}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:8px;}
+.modal p{font-size:13px;color:var(--sub);margin-bottom:20px;}
+.modal-btns{display:flex;gap:10px;justify-content:flex-end;}
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:#F3F4F6;border-radius:10px;padding:4px;}
+.tab{flex:1;padding:7px;text-align:center;border-radius:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--sub);transition:all .15s;}
+.tab.active{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.1);}
+/* SEARCH */
+.search-bar{position:relative;margin-bottom:16px;}
+.search-bar input{padding-left:36px;}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--sub);}
+/* RESULT TABLE */
+.result-highlight{background:#FFFBEB;}
+@media(max-width:768px){
+  #sidebar{display:none;}
+  #main{padding:16px;}
+  .stats-grid{grid-template-columns:1fr 1fr;}
+  .mat-row,.mat-header{grid-template-columns:1fr 1fr 80px 32px;}
+}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;}
+/* COLOR QTY ROW */
+.color-qty-row{display:grid;grid-template-columns:auto 1fr 120px auto;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);}
+.color-qty-row:last-child{border-bottom:none;}
+.color-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;user-select:none;transition:all .15s;}
+.color-chip.active{background:var(--primary-light);color:var(--primary);border:1px solid #C7D2FE;}
+.color-chip.inactive{background:#F3F4F6;color:#9CA3AF;border:1px solid var(--line);text-decoration:line-through;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tag{display:inline-block;background:#F3F4F6;border-radius:6px;padding:2px 7px;font-size:11px;color:#374151;margin:2px;}
+</style>
+</head>
+<body>
+<div id="app">
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sidebar-logo">
+    <h1>
+      <!-- 의류 티셔츠 라인 아이콘 (미니멀 / 16×16) -->
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.57a1 1 0 00.99.84H6v10a1 1 0 001 1h10a1 1 0 001-1V10h2.15a1 1 0 00.99-.84l.58-3.57a2 2 0 00-1.34-2.23z"/>
+      </svg>
+      리오더자동발주
+    </h1>
+    <p>의류 발주 자동화 시스템</p>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-item active" data-page="dashboard">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/></svg>
+      대시보드
+    </div>
+    <div class="nav-item" data-page="upload">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4-4 4 4 4-6 4 6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 20h18" stroke-width="1.8" stroke-linecap="round"/></svg>
+      작업지시서 업로드
+    </div>
+    <div class="nav-item" data-page="calculator">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h4" stroke-width="1.8" stroke-linecap="round"/></svg>
+      리오더 계산기
+    </div>
+    <div class="nav-item" data-page="messages">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      발주문구 생성
+    </div>
+    <div class="nav-item" data-page="history">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke-width="1.8" stroke-linecap="round"/></svg>
+      제품 히스토리
+    </div>
+    <div class="nav-item" data-page="orders">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke-width="1.8"/><rect x="9" y="3" width="6" height="4" rx="1" stroke-width="1.8"/></svg>
+      발주 기록
+    </div>
+    <div class="nav-item" data-page="managers">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4" stroke-width="1.8"/><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2" stroke-width="1.8" stroke-linecap="round"/><path d="M16 3.13a4 4 0 010 7.75" stroke-width="1.8" stroke-linecap="round"/><path d="M21 21v-2a4 4 0 00-3-3.87" stroke-width="1.8" stroke-linecap="round"/></svg>
+      담당자
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main id="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="page-title">대시보드</div>
+  <div class="page-sub" id="today-date"></div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">오늘 발주 건수</div><div class="stat-val" id="stat-today">0</div><div class="stat-sub">건</div></div>
+    <div class="stat-card"><div class="stat-label">저장된 제품 수</div><div class="stat-val" id="stat-products">0</div><div class="stat-sub">개</div></div>
+    <div class="stat-card"><div class="stat-label">이번 달 리오더</div><div class="stat-val" id="stat-month">0</div><div class="stat-sub">회</div></div>
+    <div class="stat-card"><div class="stat-label">누적 발주 기록</div><div class="stat-val" id="stat-total">0</div><div class="stat-sub">건</div></div>
+  </div>
+  <div style="display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap;">
+    <button class="btn btn-primary" onclick="goPage('upload')">+ 새 작업지시서 업로드</button>
+    <button class="btn btn-outline" onclick="goPage('history')">히스토리에서 리오더하기</button>
+  </div>
+  <div class="card">
+    <div class="card-title">
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke-width="1.8"/></svg>
+      최근 발주 내역
+    </div>
+    <div id="recent-orders-list"></div>
+  </div>
+</div>
+
+<!-- UPLOAD -->
+<div class="page" id="page-upload">
+  <div class="page-title">작업지시서 업로드</div>
+  <div class="page-sub">이미지를 업로드하고 AI로 분석하거나 직접 입력하세요</div>
+
+  <!-- ── 서버 실행 안내 배너 ──────────────────────────────────── -->
+  <div style="background:#EEF1FF;border:1px solid #C7D2FE;border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:flex-start;gap:10px;">
+    <span style="font-size:16px;flex-shrink:0;margin-top:1px;">🖥️</span>
+    <div style="font-size:12px;color:#3730A3;line-height:1.7;">
+      <strong>로컬 서버 모드</strong> — API Key는 서버(.env)에서만 사용됩니다. 브라우저에 노출되지 않습니다.<br>
+      이 파일을 직접 열지 말고 반드시 <code style="background:#E0E7FF;padding:1px 5px;border-radius:4px;">npm run dev</code> 후 
+      <code style="background:#E0E7FF;padding:1px 5px;border-radius:4px;">http://localhost:3000</code> 에서 접속하세요.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">이미지 업로드</div>
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <p>이미지를 드래그하거나 클릭해서 업로드하세요</p>
+      <p style="font-size:11px;color:#9CA3AF;margin-top:4px;">JPG, PNG, PDF 지원</p>
+    </div>
+    <input type="file" id="file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileUpload(event)"/>
+    <div id="preview-container" style="margin-top:12px;display:none;text-align:center;">
+      <img id="preview-img" class="preview-img"/>
+      <p id="preview-name" style="font-size:12px;color:var(--sub);margin-top:6px;"></p>
+    </div>
+
+    <!-- ── AI 모델 설정 ──────────────────────────────────────── -->
+    <div style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:6px;background:#F9FAFB;border:1px solid var(--line);border-radius:8px;padding:5px 10px;">
+        <span style="font-size:11px;color:var(--sub);font-weight:600;">모델</span>
+        <select id="gemini-model-select" style="border:none;background:transparent;font-size:12px;font-weight:600;color:var(--primary);padding:0;width:auto;cursor:pointer;outline:none;">
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+          <option value="gemini-1.5-pro">gemini-1.5-pro</option>
+          <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" id="analyze-btn" onclick="analyzeWorkOrder()" style="display:flex;align-items:center;gap:8px;">
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke-width="2"/><path d="M21 21l-3.5-3.5" stroke-width="2" stroke-linecap="round"/></svg>
+        작업지시서 분석하기 (Gemini)
+      </button>
+      <button class="btn btn-outline" id="mock-btn" onclick="analyzeWorkOrderMock()" style="font-size:12px;">
+        Mock 분석 (테스트용)
+      </button>
+    </div>
+
+    <!-- ── AI 분석 상태 표시 ──────────────────────────────────── -->
+    <div id="ai-status-bar" style="display:none;margin-top:12px;">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;font-size:13px;" id="ai-status-inner">
+        <span id="ai-status-icon"></span>
+        <span id="ai-status-text"></span>
+      </div>
+    </div>
+
+    <!-- ── 에러 박스 ──────────────────────────────────────────── -->
+    <div id="ai-error-box" style="display:none;margin-top:12px;background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:14px 16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:13px;color:#991B1B;">❌ 분석 실패 — 에러 원인</strong>
+        <button onclick="document.getElementById('ai-error-box').style.display='none'" style="background:none;border:none;cursor:pointer;color:#9CA3AF;font-size:16px;">×</button>
+      </div>
+      <pre id="ai-error-text" style="font-size:12px;color:#991B1B;white-space:pre-wrap;word-break:break-all;margin:0;line-height:1.6;max-height:200px;overflow-y:auto;"></pre>
+    </div>
+  </div>
+
+  <!-- ── AI 원본 응답 뷰어 (접기/펼치기) ──────────────────────── -->
+  <div id="ai-raw-viewer" style="display:none;">
+    <div class="card" style="padding:16px 20px;">
+
+      <!-- 기본 인식 체크 카드 -->
+      <div style="margin-bottom:14px;">
+        <div class="card-title" style="margin-bottom:10px;">
+          🔍 인식 결과 요약 체크
+          <span id="ai-warnings-badge" style="display:none;margin-left:8px;background:#FEF3C7;color:#92400E;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;"></span>
+        </div>
+        <div id="ai-summary-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;"></div>
+        <div id="ai-warnings-list" style="display:none;margin-top:10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px 14px;">
+          <div style="font-size:12px;font-weight:600;color:#92400E;margin-bottom:4px;">⚠️ Gemini 주의 항목</div>
+          <ul id="ai-warnings-ul" style="margin:0;padding-left:16px;font-size:12px;color:#92400E;line-height:1.8;"></ul>
+        </div>
+      </div>
+
+      <!-- 발주 대상 항목 테이블 -->
+      <div id="ai-order-items-section" style="display:none;margin-bottom:14px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:14px 16px;"></div>
+
+      <!-- 발주 제외 항목 -->
+      <div id="ai-excluded-section" style="display:none;margin-bottom:14px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:14px 16px;"></div>
+
+      <!-- 원본 응답 토글 -->
+      <div>
+        <button onclick="toggleRawPanel()" style="background:none;border:1px solid var(--line);border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;color:var(--sub);display:flex;align-items:center;gap:6px;width:100%;justify-content:space-between;">
+          <span>🤖 Gemini 원본 응답 보기</span>
+          <span id="raw-toggle-icon">▼</span>
+        </button>
+        <div id="raw-panel" style="display:none;margin-top:8px;">
+          <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">원문 텍스트 (Gemini 반환값)</div>
+          <pre id="ai-raw-text" style="background:#F9FAFB;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:11px;line-height:1.7;white-space:pre-wrap;word-break:break-all;max-height:280px;overflow-y:auto;margin:0;"></pre>
+          <div style="font-size:11px;color:var(--sub);margin:8px 0 4px;">파싱된 JSON</div>
+          <pre id="ai-parsed-json" style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:12px;font-size:11px;line-height:1.7;white-space:pre-wrap;word-break:break-all;max-height:280px;overflow-y:auto;margin:0;"></pre>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 분석 결과 -->
+  <div id="analysis-result" style="display:none;">
+    <div class="card">
+      <div class="card-title">📋 제품 기본정보</div>
+      <div class="row">
+        <div class="col"><label>상품명 (제품명)</label><input type="text" id="f-name" placeholder="작업지시서의 상품명 값"/></div>
+        <div class="col"><label>품번 / Style No</label><input type="text" id="f-code" placeholder="작업지시서의 STYLE NO 값"/></div>
+        <div class="col"><label>작업처</label><input type="text" id="f-workshop" placeholder="예: 민지어패럴"/></div>
+        <div class="col"><label>담당자</label><input type="text" id="f-manager" placeholder="예: 박정은"/></div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <div class="col"><label>시즌</label><input type="text" id="f-season"/></div>
+        <div class="col"><label>컬러</label><input type="text" id="f-colors" placeholder="WHITE, PINK (콤마 구분)"/></div>
+        <div class="col"><label>사이즈 범위</label><input type="text" id="f-size" placeholder="예: 100 / 110 / 120 / 130 / 140"/></div>
+      </div>
+      <!-- 납기 요청일: 선택 입력 (숨김 상태로 토글 가능) -->
+      <div style="margin-top:10px;">
+        <button type="button" onclick="toggleDeadlineField()" style="background:none;border:none;cursor:pointer;font-size:12px;color:var(--sub);padding:0;text-decoration:underline;text-underline-offset:2px;">+ 납기 요청일 입력 (선택)</button>
+        <div id="deadline-field" style="display:none;margin-top:8px;">
+          <div class="row">
+            <div class="col"><label>납기 요청일 <span style="color:#9CA3AF;font-weight:400;">(선택)</span></label><input type="text" id="f-deadline" placeholder="비어 있어도 저장 가능합니다"/></div>
+            <div class="col" style="flex:2;"><label>비고</label><input type="text" id="f-notes" placeholder="특이사항 또는 메모"/></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="fabric-card">
+      <div class="card-title">🧵 원단 정보
+        <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="addMaterialRow('fabric')">+ 원단 추가</button>
+      </div>
+      <div class="mat-header"><span>업체명</span><span>원단명</span><span>컬러</span><span>요척</span><span>단위</span><span></span></div>
+      <div id="fabric-rows"></div>
+    </div>
+
+    <div class="card" id="trim-card">
+      <div class="card-title">🔧 부자재 정보
+        <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="addMaterialRow('trim')">+ 부자재 추가</button>
+      </div>
+      <div class="mat-header"><span>업체명</span><span>부자재명</span><span>컬러</span><span>요척</span><span>단위</span><span></span></div>
+      <div id="trim-rows"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-bottom:20px;">
+      <button class="btn btn-primary" onclick="saveProduct()">✓ 검수 후 히스토리에 저장</button>
+      <button class="btn btn-outline" onclick="resetUpload()">초기화</button>
+    </div>
+  </div>
+</div>
+
+<!-- CALCULATOR -->
+<div class="page" id="page-calculator">
+  <div class="page-title">리오더 계산기</div>
+  <div class="page-sub">제품을 선택하고 컬러별 발주수량을 입력하면 자동 계산됩니다</div>
+
+  <!-- ① 제품 선택 -->
+  <div class="card">
+    <div class="card-title">제품 선택</div>
+    <div class="row">
+      <div class="col" style="flex:2;">
+        <label>제품 검색 및 선택</label>
+        <select id="calc-product-select" onchange="onCalcProductSelect()">
+          <option value="">-- 제품을 선택하세요 --</option>
+        </select>
+      </div>
+    </div>
+    <div id="calc-selected-info" style="margin-top:12px;display:none;">
+      <div style="background:#F9FAFB;border-radius:8px;padding:10px 14px;font-size:12px;color:var(--sub);">
+        <span id="calc-info-name" style="font-weight:600;color:var(--text);font-size:13px;"></span>&nbsp;
+        <span id="calc-info-code"></span>&nbsp;|&nbsp;
+        <span id="calc-info-season"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 컬러별 발주수량 -->
+  <div class="card" id="color-qty-card" style="display:none;">
+    <div class="card-title">
+      🎨 컬러별 발주수량
+      <span style="font-size:11px;font-weight:400;color:var(--sub);margin-left:6px;">작업지시서에서 읽힌 컬러별로 발주수량을 입력하세요</span>
+    </div>
+    <!-- 컬러 행 목록 -->
+    <div id="color-qty-rows" style="max-height:320px;overflow-y:auto;"></div>
+    <!-- 직접입력 버튼 -->
+    <button onclick="addCustomColorRow()"
+      style="margin-top:10px;background:none;border:1px dashed var(--line);border-radius:8px;
+             padding:7px 14px;font-size:12px;color:var(--sub);cursor:pointer;width:100%;
+             text-align:left;transition:all .15s;"
+      onmouseover="this.style.borderColor='var(--primary)';this.style.color='var(--primary)'"
+      onmouseout="this.style.borderColor='var(--line)';this.style.color='var(--sub)'">
+      + 직접입력 (새 컬러 추가)
+    </button>
+    <!-- 총 발주수량 표시 -->
+    <div style="margin-top:14px;padding:10px 14px;background:#F9FAFB;border-radius:8px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:13px;color:var(--sub);">총 발주수량</span>
+      <span id="calc-total-qty" style="font-size:18px;font-weight:700;color:var(--primary);">0장</span>
+    </div>
+  </div>
+
+  <!-- ③ 계산 옵션 -->
+  <div class="card">
+    <div class="card-title">계산 옵션</div>
+    <div class="row">
+      <div class="col">
+        <label>손실률</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;" id="loss-btns">
+          <button class="btn btn-outline btn-sm" onclick="setLoss(0)" data-loss="0">0%</button>
+          <button class="btn btn-primary btn-sm" onclick="setLoss(3)" data-loss="3">3%</button>
+          <button class="btn btn-outline btn-sm" onclick="setLoss(5)" data-loss="5">5%</button>
+          <button class="btn btn-outline btn-sm" onclick="setLoss(10)" data-loss="10">10%</button>
+          <input type="number" id="loss-custom" placeholder="직접입력 %" style="width:80px;padding:5px 8px;" oninput="setLossCustom(this.value)"/>
+        </div>
+      </div>
+      <div class="col">
+        <label>소수점 처리</label>
+        <select id="rounding-type" onchange="onCalcChange()">
+          <option value="none">소수점 그대로</option>
+          <option value="oneDecimal">소수점 첫째 자리 반올림</option>
+          <option value="ceil">올림 처리</option>
+          <option value="ceilOne">1 단위 올림</option>
+          <option value="ceilTen">10 단위 올림</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ 계산 결과 -->
+  <div class="card" id="calc-result-card" style="display:none;">
+    <div class="card-title">
+      📊 계산 결과
+      <span id="calc-result-summary" style="font-size:12px;font-weight:400;color:var(--sub);margin-left:8px;"></span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table id="calc-result-table">
+        <thead><tr>
+          <th>구분</th><th>업체명</th><th>품목명</th>
+          <th>제품 컬러</th><th>원단/부자재 컬러</th>
+          <th>요척</th><th>발주수량</th><th>손실률</th>
+          <th>최종 발주량</th><th>단위</th>
+        </tr></thead>
+        <tbody id="calc-result-body"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <button class="btn btn-success" onclick="saveReorder()">💾 발주 내역 저장</button>
+      <button class="btn btn-primary" onclick="goGenerateMessages()">📝 발주문구 생성하기</button>
+      <button class="btn btn-outline" onclick="revertAllQty()" style="font-size:12px;color:var(--sub);">↺ 자동계산값으로 되돌리기</button>
+    </div>
+  </div>
+</div>
+
+<!-- MESSAGES -->
+<div class="page" id="page-messages">
+  <div class="page-title">발주문구 생성</div>
+  <div class="page-sub">업체별 발주 요청 문구가 자동으로 생성됩니다</div>
+  <div id="msg-empty" class="empty" style="display:none;">
+    <svg class="empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" stroke-width="1.5"/></svg>
+    <h3>생성된 발주문구가 없습니다</h3>
+    <p>리오더 계산기에서 계산 후 발주문구를 생성하세요</p>
+    <button class="btn btn-primary" style="margin-top:16px;" onclick="goPage('calculator')">계산기로 이동</button>
+  </div>
+  <div id="msg-content">
+    <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;">
+      <div style="flex:1;font-size:13px;color:var(--sub);" id="msg-info"></div>
+      <button class="btn btn-outline" onclick="copyAllMessages()">📋 전체 복사</button>
+      <button class="btn btn-success" onclick="saveReorderFromMessages()">💾 발주 내역 저장</button>
+    </div>
+    <div id="msg-cards"></div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div class="page" id="page-history">
+  <div class="page-title">제품 히스토리</div>
+  <div class="page-sub">저장된 제품 정보를 조회하고 바로 리오더할 수 있습니다</div>
+  <div class="card" style="padding:14px 16px;">
+    <div class="search-bar">
+      <svg class="search-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke-width="2" stroke-linecap="round"/></svg>
+      <input type="text" id="history-search" placeholder="제품명, 품번, 업체명, 담당자로 검색..." oninput="renderHistory()"/>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <select id="filter-season" onchange="renderHistory()" style="width:auto;padding:6px 10px;font-size:12px;">
+        <option value="">전체 시즌</option>
+      </select>
+      <select id="filter-manager" onchange="renderHistory()" style="width:auto;padding:6px 10px;font-size:12px;">
+        <option value="">전체 담당자</option>
+        <option value="__none__">담당자 미지정</option>
+      </select>
+    </div>
+  </div>
+  <div id="history-grid" class="product-grid"></div>
+  <!-- 제품 상세 모달 -->
+  <div class="modal-overlay" id="product-modal">
+    <div class="modal" style="max-width:600px;max-height:85vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+        <div>
+          <h3 id="modal-name"></h3>
+          <p id="modal-code" style="font-size:12px;color:var(--sub);"></p>
+        </div>
+        <button onclick="closeModal()" style="background:none;border:none;cursor:pointer;color:var(--sub);font-size:18px;">×</button>
+      </div>
+      <div id="modal-content"></div>
+      <div style="margin-top:16px;display:flex;gap:10px;">
+        <button class="btn btn-primary" onclick="reorderFromModal()">🔄 바로 리오더하기</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProductFromModal()">삭제</button>
+        <button class="btn btn-outline" onclick="closeModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDER HISTORY -->
+<div class="page" id="page-orders">
+  <div class="page-title">발주 기록</div>
+  <div class="page-sub">저장된 발주 내역을 조회할 수 있습니다</div>
+  <div id="order-list"></div>
+</div>
+
+<!-- MANAGERS -->
+<div class="page" id="page-managers">
+  <div class="page-title">담당자</div>
+  <div class="page-sub">작업지시서의 담당자 기준으로 제품을 모아볼 수 있습니다</div>
+  <!-- 담당자 탭 바 -->
+  <div id="manager-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;"></div>
+  <!-- 담당자별 제품 목록 -->
+  <div id="manager-product-grid" class="product-grid"></div>
+</div>
+
+</main>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <h3 id="confirm-title">확인</h3>
+    <p id="confirm-msg"></p>
+    <div class="modal-btns">
+      <button class="btn btn-outline" onclick="closeConfirm()">취소</button>
+      <button class="btn btn-danger" id="confirm-ok">삭제</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// TYPES & STORAGE
+// ================================================================
+const KEYS = { products:'ro_products', reorders:'ro_reorders' };
+
+function getProducts(){ try{ return JSON.parse(localStorage.getItem(KEYS.products)||'[]'); }catch(e){ return []; } }
+function saveProducts(arr){ localStorage.setItem(KEYS.products, JSON.stringify(arr)); }
+function getReorders(){ try{ return JSON.parse(localStorage.getItem(KEYS.reorders)||'[]'); }catch(e){ return []; } }
+function saveReorders(arr){ localStorage.setItem(KEYS.reorders, JSON.stringify(arr)); }
+
+function genId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ================================================================
+// GEMINI API — 서버 프록시 설정
+// ================================================================
+// ✅  API Key는 server.js (.env) 에서만 사용합니다.
+//     브라우저에서 Gemini를 직접 호출하지 않습니다.
+//     프론트엔드는 /api/analyze-workorder 로만 통신합니다.
+// ================================================================
+
+// ── 헬퍼: 서버 /api/analyze-workorder 호출 ─────────────────────
+async function callAnalyzeApi(file, model) {
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('model', model || 'gemini-2.5-flash');
+
+  // fetch 네트워크 자체 실패 처리
+  let res;
+  try {
+    res = await fetch('/api/analyze-workorder', {
+      method: 'POST',
+      body:   formData
+    });
+  } catch (netErr) {
+    // "Failed to fetch" = 서버가 실행 중이지 않거나 네트워크 오류
+    throw new Error(
+      `서버에 연결할 수 없습니다 (Failed to fetch).\n\n` +
+      `원인:\n` +
+      `  • 서버가 실행 중인지 확인하세요\n` +
+      `  • 터미널에서 "npm run dev" 를 실행하고\n` +
+      `  • http://localhost:3000 으로 접속하세요\n` +
+      `  • 이 파일(index.html)을 직접 더블클릭해서 열면 작동하지 않습니다\n\n` +
+      `네트워크 오류: ${netErr.message}`
+    );
+  }
+
+  // 서버 응답 파싱
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    const text = await res.text().catch(() => '(응답 없음)');
+    throw new Error(`서버 응답을 파싱할 수 없습니다 (HTTP ${res.status}).\n\n${text.slice(0, 500)}`);
+  }
+
+  // 서버에서 반환한 에러 처리
+  if (!body.ok) {
+    const msg = [
+      `❌ 서버 에러 (HTTP ${res.status})`,
+      ``,
+      `에러: ${body.error || '알 수 없는 오류'}`,
+      `상세: ${body.detail || ''}`,
+    ].join('\n');
+    throw new Error(msg);
+  }
+
+  return body; // { ok, parsed, rawText, rawResponse, model, elapsedMs }
+}
+
+// ── Gemini 응답 텍스트 → JSON 안전 파싱 (서버에서 이미 파싱하지만 혹시 모를 경우용) ──
+function extractJsonFromGeminiText(text) {
+  if (!text) return null;
+  try { return JSON.parse(text.trim()); } catch {}
+  const blockMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (blockMatch) { try { return JSON.parse(blockMatch[1].trim()); } catch {} }
+  const objMatch = text.match(/\{[\s\S]*\}/);
+  if (objMatch) { try { return JSON.parse(objMatch[0]); } catch {} }
+  return null;
+}
+
+// ================================================================
+// 발주 제외 고정값 항목 (프론트엔드 2차 필터)
+// ================================================================
+// 서버에서 1차 필터링하지만, 클라이언트에서도 한 번 더 확인합니다.
+const EXCLUDED_ORDER_ITEMS = [
+  '재봉사', '인타록사',
+  '패턴비', '패턴 비용',
+  '메인라벨', '메인 라벨',
+  '케어라벨', '케어 라벨',
+  '취급주의라벨', '취급 주의 라벨',
+  '가격택', '가격 택',
+  '품질보증택', '품질 보증 택',
+  '폴리백', 'POLY BAG', 'poly bag',
+];
+
+function isExcludedItem(itemName = '') {
+  const n = itemName.replace(/\s+/g, ' ').trim().toLowerCase();
+  return EXCLUDED_ORDER_ITEMS.some(kw => n.includes(kw.toLowerCase()));
+}
+
+// materials / trims 배열을 필터링하여 { kept, excluded } 반환
+function filterExcludedFront(items = []) {
+  const kept = [], excluded = [];
+  for (const item of items) {
+    if (isExcludedItem(item.itemName)) excluded.push({ itemName: item.itemName, reason: '고정값 발주 제외 항목' });
+    else kept.push(item);
+  }
+  return { kept, excluded };
+}
+
+// 4. 파싱된 Gemini JSON → 내부 데이터 구조 변환
+function normalizeGeminiResult(parsed) {
+  const p = parsed.product || {};
+
+  // colors / sizeRange: 배열이면 join, 문자열이면 그대로
+  const colorsStr    = Array.isArray(p.colors)    ? p.colors.join(', ')    : (p.colors    || '');
+  const sizeRangeStr = Array.isArray(p.sizeRange) ? p.sizeRange.join(' / ') : (p.sizeRange || '');
+
+  // 원단 목록 변환 (서버에서 이미 필터됐지만 프론트에서 2차 필터)
+  const rawFabrics = (parsed.materials || []).map(m => ({
+    id: genId(), type: 'fabric',
+    supplierName:     m.supplierName     || '',
+    supplierGroupKey: m.supplierGroupKey || m.supplierName || '',
+    itemName:         m.itemName         || '',
+    color:            m.color            || '',
+    consumption:      parseFloat(m.consumption) || 0,
+    unit:             m.unit             || 'YD',
+    memo:             m.memo             || ''
+  }));
+
+  // 부자재 목록 변환
+  const rawTrims = (parsed.trims || []).map(m => ({
+    id: genId(), type: 'trim',
+    supplierName:     m.supplierName     || '',
+    supplierGroupKey: m.supplierGroupKey || m.supplierName || '',
+    itemName:         m.itemName         || '',
+    color:            m.color            || '',
+    consumption:      parseFloat(m.consumption) || 1,
+    unit:             m.unit             || 'EA',
+    memo:             m.memo             || ''
+  }));
+
+  // 2차 필터 적용
+  const fabricFilter = filterExcludedFront(rawFabrics);
+  const trimFilter   = filterExcludedFront(rawTrims);
+
+  // 제외 항목 통합 (서버 excludedItems + 프론트 추가 분)
+  const serverExcluded = parsed.excludedItems || [];
+  const frontExcluded  = [...fabricFilter.excluded, ...trimFilter.excluded];
+  const allExcluded    = [
+    ...serverExcluded,
+    ...frontExcluded.filter(fe => !serverExcluded.some(se => se.itemName === fe.itemName))
+  ];
+
+  return {
+    productName:   p.productName  || '',
+    styleCode:     p.styleCode    || '',
+    workshop:      p.factoryName  || '',
+    managerName:   p.managerName  || '',
+    season:        p.season       || '',
+    colors:        colorsStr,
+    sizeRange:     sizeRangeStr,
+    deadline:      '',            // 납기일자 사용 안 함
+    notes:         p.notes        || '',
+    materials:     [...fabricFilter.kept, ...trimFilter.kept],
+    excludedItems: allExcluded,
+    warnings:      parsed.warnings || [],
+    rawText:       parsed.rawText  || ''
+  };
+}
+
+// 5. 분석 상태 표시 헬퍼
+function setAiStatus(state, msg) {
+  // state: 'idle' | 'loading' | 'success' | 'error'
+  const bar   = document.getElementById('ai-status-bar');
+  const inner = document.getElementById('ai-status-inner');
+  const icon  = document.getElementById('ai-status-icon');
+  const text  = document.getElementById('ai-status-text');
+  const styles = {
+    idle:    { bg:'#F9FAFB', border:'#E5E7EB', color:'#6B7280' },
+    loading: { bg:'#EEF1FF', border:'#C7D2FE', color:'#4338CA' },
+    success: { bg:'#D1FAE5', border:'#6EE7B7', color:'#065F46' },
+    error:   { bg:'#FEF2F2', border:'#FCA5A5', color:'#991B1B' }
+  };
+  const icons = { idle:'⏸', loading:'⟳', success:'✅', error:'❌' };
+  const s = styles[state] || styles.idle;
+  bar.style.display = 'block';
+  inner.style.background  = s.bg;
+  inner.style.border      = `1px solid ${s.border}`;
+  inner.style.color       = s.color;
+  inner.style.borderRadius = '8px';
+  icon.textContent  = icons[state];
+  text.textContent  = msg;
+  if (state === 'loading') icon.style.animation = 'spin .7s linear infinite';
+  else                     icon.style.animation = 'none';
+}
+
+// 6. 인식 결과 요약 카드 렌더
+function renderAiSummary(normalized, parsed) {
+  const viewer = document.getElementById('ai-raw-viewer');
+  viewer.style.display = 'block';
+
+  // ── 기본 체크 카드 ─────────────────────────────────────────────
+  const checks = [
+    { label: '상품명',          value: normalized.productName, ok: !!normalized.productName },
+    { label: '품번 / Style No', value: normalized.styleCode,   ok: !!normalized.styleCode   },
+    { label: '작업처',          value: normalized.workshop,    ok: !!normalized.workshop    },
+    { label: '사이즈 범위',     value: normalized.sizeRange,   ok: !!normalized.sizeRange   },
+    { label: '발주 대상',
+      value: `원단 ${normalized.materials.filter(m=>m.type==='fabric').length}건 · 부자재 ${normalized.materials.filter(m=>m.type==='trim').length}건`,
+      ok: normalized.materials.length > 0
+    },
+    { label: '제외 항목',
+      value: (normalized.excludedItems||[]).length > 0
+        ? `${normalized.excludedItems.length}건 제외됨`
+        : '없음',
+      ok: true
+    },
+  ];
+
+  document.getElementById('ai-summary-grid').innerHTML = checks.map(c => `
+    <div style="background:${c.ok?'#F0FDF4':'#FFF7ED'};border:1px solid ${c.ok?'#BBF7D0':'#FED7AA'};border-radius:8px;padding:8px 12px;">
+      <div style="font-size:11px;color:${c.ok?'#065F46':'#92400E'};font-weight:600;margin-bottom:2px;">${c.ok?'✓':'?'} ${c.label}</div>
+      <div style="font-size:12px;color:${c.ok?'#111827':'#78350F'};font-weight:500;word-break:break-all;">${c.value||'—'}</div>
+    </div>
+  `).join('');
+
+  // ── 발주 대상 상세 테이블 ──────────────────────────────────────
+  const orderSection = document.getElementById('ai-order-items-section');
+  if (normalized.materials.length > 0) {
+    const fabrics = normalized.materials.filter(m => m.type === 'fabric');
+    const trims   = normalized.materials.filter(m => m.type === 'trim');
+
+    const makeRows = items => items.map(item => {
+      const fromMemo = (item.memo || '').includes('하단 메모에서 거래처명 추출');
+      const supplierDisplay = item.supplierName
+        ? `<span style="font-weight:600;color:#065F46;">${item.supplierName}</span>${fromMemo ? ' <span style="font-size:10px;background:#D1FAE5;color:#065F46;padding:1px 5px;border-radius:4px;vertical-align:middle;">하단메모</span>' : ''}`
+        : '<span style="color:#D97706;font-size:11px;">⚠ 거래처 미확인</span>';
+      const memoDisplay = item.memo
+        ? `<span style="font-size:11px;color:#6B7280;">${item.memo}</span>`
+        : '';
+      return `<tr>
+        <td><span class="badge ${item.type==='fabric'?'badge-blue':'badge-green'}" style="font-size:10px;">${item.type==='fabric'?'원단':'부자재'}</span></td>
+        <td style="font-weight:600;">${item.itemName}</td>
+        <td>${supplierDisplay}</td>
+        <td>${item.color || '—'}</td>
+        <td>${item.consumption}</td>
+        <td>${item.unit}</td>
+        <td>${memoDisplay}</td>
+      </tr>`;
+    }).join('');
+
+    orderSection.style.display = 'block';
+    orderSection.innerHTML = `
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+        ✅ 발주 대상 항목 <span style="font-size:11px;background:#D1FAE5;color:#065F46;padding:2px 8px;border-radius:20px;">${normalized.materials.length}건</span>
+        <span style="font-size:11px;color:var(--sub);font-weight:400;">리오더 계산 및 발주문구 생성에 포함됩니다</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="font-size:12px;width:100%;">
+          <thead><tr style="background:#F9FAFB;">
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">구분</th>
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">품목명</th>
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">거래처</th>
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">색상</th>
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">요척</th>
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">단위</th>
+            <th style="padding:7px 10px;text-align:left;font-size:11px;color:var(--sub);">메모</th>
+          </tr></thead>
+          <tbody>${makeRows(normalized.materials)}</tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    orderSection.style.display = 'block';
+    orderSection.innerHTML = `<div style="font-size:13px;color:#D97706;padding:10px 0;">⚠ 발주 대상 항목을 인식하지 못했습니다. 원단/부자재를 직접 입력해주세요.</div>`;
+  }
+
+  // ── 제외 항목 표시 ─────────────────────────────────────────────
+  const excludedSection = document.getElementById('ai-excluded-section');
+  const excluded = normalized.excludedItems || [];
+  if (excluded.length > 0) {
+    excludedSection.style.display = 'block';
+    excludedSection.innerHTML = `
+      <div style="font-size:13px;font-weight:600;color:#92400E;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
+        🚫 발주 제외 항목 <span style="font-size:11px;background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:20px;">${excluded.length}건</span>
+        <span style="font-size:11px;color:#B45309;font-weight:400;">고정값 항목 — 계산 및 발주문구에서 자동 제외됩니다</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${excluded.map(e => `<span style="background:#FEF3C7;border:1px solid #FDE68A;color:#92400E;padding:3px 10px;border-radius:20px;font-size:12px;">✕ ${e.itemName}</span>`).join('')}
+      </div>
+    `;
+  } else {
+    excludedSection.style.display = 'none';
+  }
+
+  // ── warnings ──────────────────────────────────────────────────
+  const warnings = normalized.warnings || [];
+  const wBadge = document.getElementById('ai-warnings-badge');
+  const wList  = document.getElementById('ai-warnings-list');
+  const wUl    = document.getElementById('ai-warnings-ul');
+  if (warnings.length > 0) {
+    wBadge.style.display = 'inline-block';
+    wBadge.textContent   = `주의 ${warnings.length}건`;
+    wList.style.display  = 'block';
+    wUl.innerHTML = warnings.map(w => `<li>${w}</li>`).join('');
+  } else {
+    wBadge.style.display = 'none';
+    wList.style.display  = 'none';
+  }
+}
+
+function toggleRawPanel() {
+  const panel = document.getElementById('raw-panel');
+  const icon  = document.getElementById('raw-toggle-icon');
+  const open  = panel.style.display === 'none';
+  panel.style.display = open ? 'block' : 'none';
+  icon.textContent    = open ? '▲' : '▼';
+}
+
+// ================================================================
+// MOCK AI PARSER (테스트/폴백용)
+// ================================================================
+// 상의-리틀리본(O25ST10G) 작업지시서 기준 데이터
+function mockAiParser() {
+  return new Promise(resolve => {
+    setTimeout(() => {
+      resolve({
+        productName : '상의-리틀리본',
+        styleCode   : 'O25ST10G',
+        workshop    : '내주',
+        managerName : '박정은',
+        season      : '',
+        colors      : '#아이보리, #314핑크',
+        sizeRange   : '100 / 110 / 120 / 130 / 140',
+        deadline    : '',   // 납기일자 사용 안 함
+        notes       : '',
+        excludedItems: [
+          { itemName: '재봉사',     reason: '고정값 발주 제외 항목' },
+          { itemName: '인타록사',   reason: '고정값 발주 제외 항목' },
+          { itemName: '패턴비',     reason: '고정값 발주 제외 항목' },
+          { itemName: '메인라벨',   reason: '고정값 발주 제외 항목' },
+          { itemName: '케어라벨',   reason: '고정값 발주 제외 항목' },
+          { itemName: '취급주의라벨', reason: '고정값 발주 제외 항목' },
+          { itemName: '가격택',     reason: '고정값 발주 제외 항목' },
+          { itemName: '품질보증택', reason: '고정값 발주 제외 항목' },
+          { itemName: '폴리백',     reason: '고정값 발주 제외 항목' },
+        ],
+        materials: [
+          // 주원단 A + 배색B → 같은 거래처 그룹 "준나"
+          { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+            itemName: '20수 싱글', color: '#아이보리',
+            consumption: 0.248, unit: 'Y', memo: '하단 메모에서 거래처명 추출' },
+          { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+            itemName: '20수 싱글', color: '#314핑크',
+            consumption: 0.248, unit: 'Y', memo: '하단 메모에서 거래처명 추출' },
+          { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+            itemName: '1*1 rib', color: '#아이보리',
+            consumption: 0.015, unit: 'Y', memo: '하단 메모에서 거래처명 추출 / 최병희 이사님' },
+          { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+            itemName: '1*1 rib', color: '#314핑크',
+            consumption: 0.015, unit: 'Y', memo: '하단 메모에서 거래처명 추출 / 최병희 이사님' },
+          // 리본 — 별도 거래처
+          { id: genId(), type: 'trim', supplierName: '', supplierGroupKey: '',
+            itemName: '리본', color: '핑크',
+            consumption: 4, unit: 'EA', memo: '중국 외' },
+          { id: genId(), type: 'trim', supplierName: '', supplierGroupKey: '',
+            itemName: '리본', color: '레드',
+            consumption: 3, unit: 'EA', memo: '중국 외' },
+        ],
+        warnings: ['리본 거래처명 확인 필요: 하단 메모 참고']
+      });
+    }, 800);
+  });
+}
+
+// ================================================================
+// CALCULATIONS — 컬러별 발주수량 기반 (v3)
+// ================================================================
+function applyRounding(val, type) {
+  switch(type) {
+    case 'oneDecimal': return Math.round(val * 10) / 10;
+    case 'ceil':       return Math.ceil(val);
+    case 'ceilOne':    return Math.ceil(val);
+    case 'ceilTen':    return Math.ceil(val / 10) * 10;
+    default:           return Math.round(val * 100) / 100;
+  }
+}
+
+// ── ① 컬러 매칭 사전 ────────────────────────────────────────────
+// key: 제품 컬러 표준명, value: 해당 컬러를 나타내는 모든 키워드
+const COLOR_MATCH_MAP = {
+  IVORY:      ['ivory','아이보리','크림','cream','108크림','108 크림','ecru','에크루'],
+  WHITE:      ['white','화이트','백색','wht','white'],
+  PINK:       ['pink','핑크','pnk','2965핑크','2965 핑크','314핑크','rose','로즈'],
+  RED:        ['red','레드','3847레드','3847 레드','버건디','burgundy'],
+  MUSTARD:    ['mustard','머스타드','176머스타드','176 머스타드','겨자','yellow-green'],
+  GREEN:      ['green','그린','4751그린','4751 그린','올리브','sage','세이지'],
+  BLUE:       ['blue','블루','3854블루','3854 블루','cobalt','코발트'],
+  BLACK:      ['black','블랙','blk'],
+  NAVY:       ['navy','네이비','남색'],
+  GRAY:       ['gray','grey','그레이','멜란','멜란그레이','melanegray','melangray','melan gray'],
+  YELLOW:     ['yellow','옐로','노랑'],
+  ORANGE:     ['orange','오렌지'],
+  PURPLE:     ['purple','퍼플','보라','violet','바이올렛'],
+  BROWN:      ['brown','브라운','갈색','tan'],
+  BEIGE:      ['beige','베이지'],
+  KHAKI:      ['khaki','카키'],
+  CAMEL:      ['camel','캐멀'],
+};
+
+// ── ② 컬러 문자열 정규화 ─────────────────────────────────────────
+function normalizeColorStr(str) {
+  return String(str || '')
+    .replace(/[#\s\-_]/g, '')  // #, 공백, 하이픈, 언더스코어 제거
+    .toLowerCase();
+}
+
+// ── ③ 원단/부자재 컬러 → 제품 컬러명으로 매칭 ───────────────────
+/**
+ * @param {string}   matColor       원단/부자재의 color 필드
+ * @param {string[]} allProdColors  제품 컬러 배열 (qty=0 포함, 순서 유지)
+ * @param {number}   matIndex       같은 itemName 내에서 이 원단의 순서 인덱스
+ * @returns {string|null}           매칭된 제품 컬러명 또는 null
+ */
+function matchProductColor(matColor, allProdColors, matIndex) {
+  if (!matColor || !allProdColors.length) return null;
+  const mc = normalizeColorStr(matColor);
+
+  // 1순위: 인덱스 순서 매칭 (같은 순서면 같은 컬러라고 우선 판단)
+  if (matIndex >= 0 && matIndex < allProdColors.length) {
+    const candidate   = allProdColors[matIndex];
+    const candidateNm = normalizeColorStr(candidate);
+    // 인덱스 후보와 명확한 컬러 충돌이 없으면 채택
+    if (!isDefiniteColorConflict(mc, candidateNm)) {
+      return candidate;
+    }
+  }
+
+  // 2순위: 정규화 후 완전 일치 또는 포함
+  for (const pc of allProdColors) {
+    const pn = normalizeColorStr(pc);
+    if (mc === pn || mc.includes(pn) || pn.includes(mc)) return pc;
+  }
+
+  // 3순위: COLOR_MATCH_MAP 사전 매칭
+  //   원단 컬러가 어떤 표준명(IVORY/PINK/RED...)의 키워드에 해당하는지 찾은 뒤,
+  //   그 표준명이 제품 컬러 목록에 있으면 반환
+  for (const [stdName, keywords] of Object.entries(COLOR_MATCH_MAP)) {
+    if (!keywords.some(k => mc.includes(k))) continue;
+    // 제품 컬러 중 stdName 또는 그 키워드와 매칭되는 것 탐색
+    for (const pc of allProdColors) {
+      const pn = normalizeColorStr(pc);
+      // 제품 컬러명 자체가 stdName이거나 stdName 키워드에 해당하면 매칭
+      if (pn === normalizeColorStr(stdName) || keywords.some(k => pn.includes(k))) {
+        return pc;
+      }
+    }
+  }
+
+  return null; // 매칭 실패
+}
+
+/**
+ * 두 정규화된 컬러 문자열이 명확히 다른 계열인지 판단
+ * (인덱스 매칭 거부 조건 — 확실할 때만 true 반환해야 오매칭 방지)
+ */
+function isDefiniteColorConflict(a, b) {
+  // 컬러 계열 그룹 — 같은 그룹이면 같은 계열
+  const GROUPS = [
+    ['ivory','cream','아이보리','크림','ecru'],
+    ['white','화이트','백색','wht'],
+    ['black','블랙','blk'],
+    ['red','레드'],
+    ['blue','블루','cobalt'],
+    ['green','그린','olive','sage'],
+    ['pink','핑크'],
+    ['mustard','머스타드','겨자'],
+    ['navy','네이비','남색'],
+    ['gray','grey','그레이','멜란'],
+    ['yellow','옐로'],
+    ['orange','오렌지'],
+    ['purple','퍼플','보라'],
+    ['brown','브라운','갈색'],
+  ];
+  let ga = -1, gb = -1;
+  GROUPS.forEach((g, i) => {
+    if (g.some(k => a.includes(k))) ga = i;
+    if (g.some(k => b.includes(k))) gb = i;
+  });
+  // 둘 다 그룹이 식별되고 서로 다른 그룹 → 충돌
+  return ga !== -1 && gb !== -1 && ga !== gb;
+}
+
+// ── ④ 활성 컬러 필터 (qty > 0) ─────────────────────────────────
+function getActiveColors(colorQtys) {
+  return (colorQtys || []).filter(c => {
+    const qty = Number(c.quantity);
+    return c.isActive !== false
+      && (c.colorName || '').trim() !== ''
+      && !isNaN(qty)
+      && qty > 0;
+  });
+}
+
+// ── ⑤ 공통 부자재 판단 ─────────────────────────────────────────
+// 밴드/TAPE/모빌론 등은 컬러별 매칭이 아닌 총 발주수량 기준으로 계산
+const COMMON_TRIM_KEYWORDS = [
+  '밴드','e-band','eband','e band','e밴드','고무밴드',
+  'tape','테이프','모빌론','고무줄','스트링','끈','스냅','단추','지퍼',
+];
+// 단, 리본은 컬러별로 나뉠 수 있으므로 공통 처리에서 제외
+const COMMON_TRIM_EXCLUDE = ['리본'];
+
+function isCommonTrim(m) {
+  if (m.type !== 'trim') return false;
+  const name = `${m.itemName || ''} ${m.memo || ''}`.toLowerCase().replace(/[#\s\-_]/g,'');
+  if (COMMON_TRIM_EXCLUDE.some(ex => name.includes(ex))) return false;
+  return COMMON_TRIM_KEYWORDS.some(kw => name.includes(kw.replace(/[#\s\-_]/g,'')));
+}
+
+// ── ⑥ "전체 공통 허용" 컬러 판단 ────────────────────────────────
+// 부자재 color 필드가 특정 제품 컬러가 아닌 무색/공통을 나타낼 때
+const NEUTRAL_COLORS = ['투명','공통','전체','all','free','무색','없음','미지정','clear','trans'];
+function isNeutralColor(colorStr) {
+  const c = normalizeColorStr(colorStr);
+  return !c || NEUTRAL_COLORS.some(n => c.includes(n));
+}
+
+// ── ⑦ 특정 컬러를 포함하는지 판단 (원단·부자재 색에 컬러 키워드가 있는지)
+function hasSpecificColorKeyword(colorStr) {
+  const c = normalizeColorStr(colorStr);
+  if (!c) return false;
+  // 숫자 코드 + 컬러 패턴 (ex: "2965핑크", "108크림")
+  if (/\d+[가-힣a-z]/.test(c)) return true;
+  // 모든 컬러 사전 키워드 체크
+  return Object.values(COLOR_MATCH_MAP).flat().some(k => c.includes(normalizeColorStr(k)));
+}
+
+// ── ⑧ 메인 계산 함수 ────────────────────────────────────────────
+/**
+ * calculateReorderItemsByColor
+ *
+ * 분기 로직:
+ * A. 공통 부자재(isCommonTrim) → totalOrderQty 기준 전체 공통 행 1개
+ * B. 원단(fabric) → 제품 컬러 엄격 매칭 필수
+ *    · 매칭 성공 & qty>0 → 해당 컬러 수량으로 계산
+ *    · 매칭 성공 & qty=0 → skip
+ *    · 매칭 실패 → "⚠ 컬러 매칭 필요" 경고 행
+ * C. 부자재(trim, 비공통) → 컬러 매칭 강제 안 함
+ *    · 기본: totalOrderQty 기준, orderQuantitySource:"auto", 사용자 수정 가능
+ *    · 단, 원단과 동일한 컬러 계열이어도 제품 컬러에 강제 매칭 안 함
+ */
+function calculateReorderItemsByColor({ materials, colorQuantities: rawColorQtys, lossRate, roundingType }) {
+  const activeColors  = getActiveColors(rawColorQtys);
+  if (!activeColors.length) return [];
+
+  const totalOrderQty = activeColors.reduce((s, c) => s + Number(c.quantity), 0);
+
+  // 전체 제품 컬러 배열 (qty=0 포함, 순서 유지 — fabric 인덱스 매칭용)
+  const allProdColors = (rawColorQtys || [])
+    .filter(c => (c.colorName || '').trim() !== '')
+    .map(c => c.colorName);
+
+  // qty 조회 맵
+  const qtyMap = {};
+  (rawColorQtys || []).forEach(c => { qtyMap[c.colorName] = Number(c.quantity) || 0; });
+
+  // (supplierName||itemName) 기준 그룹화 → fabric 인덱스 계산용
+  const itemGroups = {};
+  for (const m of (materials || [])) {
+    const key = `${m.supplierName}||${m.itemName}`;
+    if (!itemGroups[key]) itemGroups[key] = [];
+    itemGroups[key].push(m);
+  }
+
+  const results = [];
+
+  for (const m of (materials || [])) {
+    const consumption = parseFloat(m.consumption) || 0;
+    const itemKey     = `${m.supplierName}||${m.itemName}`;
+    const group       = itemGroups[itemKey];
+    const matIndex    = group ? group.indexOf(m) : -1;
+
+    // ── 분기 A: 공통 부자재 → 총 발주수량 기준 ─────────────────
+    if (isCommonTrim(m)) {
+      if (totalOrderQty <= 0) continue;
+      const final = applyRounding(totalOrderQty * consumption * (1 + lossRate / 100), roundingType);
+      results.push({
+        id:                    genId(),
+        supplierName:          m.supplierName || '업체 미지정',
+        supplierGroupKey:      m.supplierGroupKey || m.supplierName || '',
+        type:                  m.type,
+        itemName:              m.itemName,
+        productColor:          '전체 공통',
+        color:                 m.color,
+        consumption,
+        orderQuantity:         totalOrderQty,
+        originalOrderQuantity: totalOrderQty,
+        orderQuantitySource:   'auto',
+        lossRate,
+        finalQuantity:         final,
+        unit:                  m.unit,
+        memo:                  m.memo || '',
+        colorMatchStatus:      'common'
+      });
+      continue;
+    }
+
+    // ── 분기 B: 원단(fabric) → 제품 컬러 엄격 매칭 ─────────────
+    if (m.type === 'fabric') {
+      const matchedPC = matchProductColor(m.color, allProdColors, matIndex);
+      if (matchedPC) {
+        const qty = qtyMap[matchedPC] || 0;
+        if (qty <= 0) continue; // qty=0 → skip
+        const final = applyRounding(qty * consumption * (1 + lossRate / 100), roundingType);
+        results.push({
+          id:                    genId(),
+          supplierName:          m.supplierName || '업체 미지정',
+          supplierGroupKey:      m.supplierGroupKey || m.supplierName || '',
+          type:                  m.type,
+          itemName:              m.itemName,
+          productColor:          matchedPC,
+          color:                 m.color,
+          consumption,
+          orderQuantity:         qty,
+          originalOrderQuantity: qty,
+          orderQuantitySource:   'auto',
+          lossRate,
+          finalQuantity:         final,
+          unit:                  m.unit,
+          memo:                  m.memo || '',
+          colorMatchStatus:      'matched'
+        });
+      } else {
+        // 원단 매칭 실패 → 경고 행 (전체공통 금지)
+        results.push({
+          id:                    genId(),
+          supplierName:          m.supplierName || '업체 미지정',
+          supplierGroupKey:      m.supplierGroupKey || m.supplierName || '',
+          type:                  m.type,
+          itemName:              m.itemName,
+          productColor:          '⚠ 컬러 매칭 필요',
+          color:                 m.color,
+          consumption,
+          orderQuantity:         0,
+          originalOrderQuantity: 0,
+          orderQuantitySource:   'auto',
+          lossRate,
+          finalQuantity:         0,
+          unit:                  m.unit,
+          memo:                  m.memo || '',
+          colorMatchStatus:      'needsMatch'
+        });
+      }
+      continue;
+    }
+
+    // ── 분기 C: 부자재(trim, 비공통) → 컬러 매칭 강제 안 함 ────
+    // 원단과 같은 핑크/레드여도 제품 컬러에 자동 매칭하지 않음
+    // 기본 발주수량 = totalOrderQty, 사용자가 수정 가능 (orderQuantitySource:'auto' 유지)
+    if (totalOrderQty <= 0) continue;
+    const final = applyRounding(totalOrderQty * consumption * (1 + lossRate / 100), roundingType);
+    results.push({
+      id:                    genId(),
+      supplierName:          m.supplierName || '업체 미지정',
+      supplierGroupKey:      m.supplierGroupKey || m.supplierName || '',
+      type:                  m.type,
+      itemName:              m.itemName,
+      productColor:          '전체 공통',
+      color:                 m.color,
+      consumption,
+      orderQuantity:         totalOrderQty,
+      originalOrderQuantity: totalOrderQty,
+      orderQuantitySource:   'auto',   // 사용자 수정 가능
+      lossRate,
+      finalQuantity:         final,
+      unit:                  m.unit,
+      memo:                  m.memo || '',
+      colorMatchStatus:      'trimDefault'
+    });
+  }
+
+  // 최종 필터: needsMatch 경고 행 유지, 나머지는 qty>0 인 것만
+  return results.filter(item =>
+    item.colorMatchStatus === 'needsMatch' ||
+    (Number(item.orderQuantity) >= 0 && Number(item.finalQuantity) >= 0 &&
+     (Number(item.orderQuantity) > 0 || Number(item.finalQuantity) > 0))
+  );
+}
+
+// 하위 호환용 단일수량 계산
+function calculateReorderItems({ materials, orderQuantity, lossRate, roundingType }) {
+  return (materials || []).map(m => {
+    const consumption = parseFloat(m.consumption) || 0;
+    const final = applyRounding(orderQuantity * consumption * (1 + lossRate / 100), roundingType);
+    return {
+      id:               genId(),
+      supplierName:     m.supplierName || '업체 미지정',
+      supplierGroupKey: m.supplierGroupKey || m.supplierName || '',
+      type:             m.type,
+      itemName:         m.itemName,
+      productColor:     '',
+      color:            m.color,
+      consumption,
+      orderQuantity,
+      lossRate,
+      finalQuantity:    final,
+      unit:             m.unit,
+      memo:             m.memo || '',
+      colorMatchStatus: 'single'
+    };
+  });
+}
+
+// ================================================================
+// MESSAGE GENERATOR
+// ================================================================
+function formatKoreanDate(date) {
+  const d = date || new Date();
+  return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+}
+
+function generateSupplierMessages(calculatedItems, date, productName) {
+  // 1. 제외 항목 필터 + 수량 0 항목 제거 (수동수정으로 최종발주량이 있는 것 포함)
+  const safeItems = (calculatedItems || []).filter(item =>
+    !isExcludedItem(item.itemName)
+    && Number(item.finalQuantity) > 0
+  );
+
+  // 그룹화 기준:
+  // 1순위: supplierGroupKey (같은 거래처 그룹)
+  // 2순위: supplierName
+  // 3순위: "업체 미지정"
+  const groups = {};       // groupKey → { displayName, items }
+  safeItems.forEach(item => {
+    const groupKey   = item.supplierGroupKey || item.supplierName || '업체 미지정';
+    const displayName = item.supplierName   || item.supplierGroupKey || '업체 미지정';
+    if (!groups[groupKey]) groups[groupKey] = { displayName, items: [] };
+    // 동일 그룹 내에서 더 구체적인 supplierName이 있으면 채택
+    if (item.supplierName && !groups[groupKey].displayName) {
+      groups[groupKey].displayName = item.supplierName;
+    }
+    groups[groupKey].items.push(item);
+  });
+
+  const dateStr   = formatKoreanDate(date);
+  const titleLine = productName
+    ? `${dateStr} '${productName}' 메인발주드립니다.`
+    : `${dateStr} 메인발주드립니다.`;
+
+  return Object.entries(groups).map(([groupKey, { displayName, items }]) => {
+    const lines   = items.map(i => `${i.itemName} ${i.color} ${i.finalQuantity}${i.unit} 발주 요청합니다.`).join('\n');
+    const message = `안녕하세요.\n${titleLine}\n\n${lines}\n\n납기일정 체크 부탁드리겠습니다.\n\n감사합니다.`;
+    return { supplierName: displayName, groupKey, message, items };
+  });
+}
+
+// ================================================================
+// STATE
+// ================================================================
+let currentAnalysis    = null;
+let currentCalcItems   = null;
+let currentCalcProduct = null;
+let currentLossRate    = 3;
+let selectedModalProductId = null;
+let colorQuantities    = [];  // ColorOrderQuantity[]
+
+// ================================================================
+// NAV
+// ================================================================
+function goPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  const navEl = document.querySelector(`.nav-item[data-page="${page}"]`);
+  if (navEl) navEl.classList.add('active');
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'history')   renderHistory();
+  if (page === 'orders')    renderOrders();
+  if (page === 'calculator') renderCalculatorProductList();
+  if (page === 'messages')  renderMessages();
+  if (page === 'managers')  renderManagers();
+}
+
+function toggleDeadlineField() {
+  const field = document.getElementById('deadline-field');
+  field.style.display = field.style.display === 'none' ? 'block' : 'none';
+}
+
+// ================================================================
+// TOAST
+// ================================================================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ================================================================
+// CONFIRM
+// ================================================================
+let confirmCallback = null;
+function showConfirm(title, msg, cb) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-modal').classList.add('open');
+  confirmCallback = cb;
+  document.getElementById('confirm-ok').onclick = () => { closeConfirm(); cb(); };
+}
+function closeConfirm() { document.getElementById('confirm-modal').classList.remove('open'); }
+
+// ================================================================
+// DASHBOARD
+// ================================================================
+function renderDashboard() {
+  const now = new Date();
+  const dateEl = document.getElementById('today-date');
+  if (dateEl) dateEl.textContent = formatKoreanDate(now);
+  const products = getProducts();
+  const reorders = getReorders();
+  const today     = now.toDateString();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const todayCount = reorders.filter(r => {
+    try { return new Date(r.createdAt).toDateString() === today; } catch { return false; }
+  }).length;
+  const monthCount = reorders.filter(r => r.createdAt && r.createdAt.startsWith(thisMonth)).length;
+  const setStat = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+  setStat('stat-today',    todayCount);
+  setStat('stat-products', products.length);
+  setStat('stat-month',    monthCount);
+  setStat('stat-total',    reorders.length);
+
+  const el = document.getElementById('recent-orders-list');
+  if (!el) return;
+  const recent = [...reorders].reverse().slice(0,5);
+  if (!recent.length) {
+    el.innerHTML = `<div class="empty"><p>아직 발주 기록이 없습니다</p></div>`;
+    return;
+  }
+  el.innerHTML = `<table><thead><tr><th>날짜</th><th>제품명</th><th>발주수량</th><th>업체 수</th></tr></thead><tbody>
+    ${recent.map(r => `<tr>
+      <td>${formatKoreanDate(new Date(r.createdAt))}</td>
+      <td><strong>${r.productName || '-'}</strong></td>
+      <td>${(r.orderQuantity || 0).toLocaleString()}장</td>
+      <td>${(r.supplierMessages||[]).length}개</td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+
+// ================================================================
+// UPLOAD
+// ================================================================
+function handleFileUpload(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const pre = document.getElementById('preview-container');
+    const img = document.getElementById('preview-img');
+    if(file.type.startsWith('image/')) {
+      img.src = ev.target.result; img.style.display='block';
+    } else {
+      img.style.display='none';
+    }
+    document.getElementById('preview-name').textContent = file.name;
+    pre.style.display='block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if(file) { document.getElementById('file-input').files = e.dataTransfer.files; handleFileUpload({target:{files:e.dataTransfer.files}}); }
+}
+
+// ── Gemini 실제 분석 (서버 API 경유) ────────────────────────────
+async function analyzeWorkOrder() {
+  const fileInput = document.getElementById('file-input');
+  const file      = fileInput.files[0];
+
+  // 이미지 미선택 체크
+  if (!file) {
+    setAiStatus('error', '작업지시서 이미지를 먼저 업로드해주세요.');
+    document.getElementById('ai-status-bar').style.display = 'block';
+    return;
+  }
+
+  const model = document.getElementById('gemini-model-select')?.value || 'gemini-2.5-flash';
+  const btn   = document.getElementById('analyze-btn');
+  btn.innerHTML = `<span class="spinner"></span> 분석 중...`;
+  btn.disabled  = true;
+  document.getElementById('ai-error-box').style.display  = 'none';
+  document.getElementById('ai-raw-viewer').style.display = 'none';
+  setAiStatus('loading', `서버로 이미지 전송 중... (모델: ${model})`);
+
+  try {
+    // ── 1. 서버 API 호출 (/api/analyze-workorder) ───────────────
+    const result = await callAnalyzeApi(file, model);
+    // result = { ok, parsed, rawText, rawResponse, model, elapsedMs }
+
+    const parsed = result.parsed;
+
+    // ── 2. 원본 응답 뷰어에 표시 ────────────────────────────────
+    document.getElementById('ai-raw-text').textContent    = result.rawText || '';
+    document.getElementById('ai-parsed-json').textContent = JSON.stringify(parsed, null, 2);
+
+    // ── 3. 내부 형식 변환 ────────────────────────────────────────
+    const normalized = normalizeGeminiResult(parsed);
+    currentAnalysis  = normalized;
+
+    // ── 4. 폼 자동 입력 ─────────────────────────────────────────
+    fillAnalysisForm(normalized);
+    document.getElementById('analysis-result').style.display = 'block';
+
+    // ── 5. 요약 카드 렌더 ────────────────────────────────────────
+    renderAiSummary(normalized, parsed);
+
+    const fabCnt  = (parsed.materials || []).length;
+    const trimCnt = (parsed.trims     || []).length;
+    setAiStatus(
+      'success',
+      `✅ 분석 완료 (${result.elapsedMs}ms) — 원단 ${fabCnt}건 · 부자재 ${trimCnt}건 인식. 내용을 검수하세요.`
+    );
+    showToast('✅ Gemini 분석이 완료되었습니다');
+
+  } catch (err) {
+    // ── 에러: 원인을 그대로 화면에 표시 (mock fallback 없음) ───
+    const errMsg = err.message || String(err);
+    setAiStatus('error', '분석 실패 — 아래 에러 박스를 확인하세요');
+    document.getElementById('ai-error-box').style.display = 'block';
+    document.getElementById('ai-error-text').textContent  = errMsg;
+    showToast('❌ 분석 실패. 에러 내용을 확인하세요.');
+    console.error('[분석 오류]', err);
+
+  } finally {
+    btn.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke-width="2"/><path d="M21 21l-3.5-3.5" stroke-width="2" stroke-linecap="round"/></svg> 작업지시서 분석하기 (Gemini)`;
+    btn.disabled  = false;
+  }
+}
+
+// ── Mock 분석 (테스트용 버튼) ─────────────────────────────────────
+async function analyzeWorkOrderMock() {
+  const btn = document.getElementById('mock-btn');
+  btn.innerHTML = `<span class="spinner" style="border-color:var(--text);border-top-color:transparent;"></span> 로딩...`;
+  btn.disabled  = true;
+  document.getElementById('ai-error-box').style.display  = 'none';
+  document.getElementById('ai-raw-viewer').style.display = 'none';
+  setAiStatus('loading', 'Mock 데이터 적용 중...');
+
+  try {
+    const result = await mockAiParser();
+
+    // mockAiParser 반환값은 이미 normalized 형식 + excludedItems 포함
+    // normalizeGeminiResult와 동일하게 2차 필터 적용
+    const fabricFilter = filterExcludedFront(result.materials.filter(m => m.type === 'fabric'));
+    const trimFilter   = filterExcludedFront(result.materials.filter(m => m.type === 'trim'));
+    const allExcluded  = [
+      ...(result.excludedItems || []),
+      ...fabricFilter.excluded.filter(fe => !(result.excludedItems||[]).some(e => e.itemName === fe.itemName)),
+      ...trimFilter.excluded.filter(fe  => !(result.excludedItems||[]).some(e => e.itemName === fe.itemName)),
+    ];
+    result.materials     = [...fabricFilter.kept, ...trimFilter.kept];
+    result.excludedItems = allExcluded;
+
+    currentAnalysis = result;
+    fillAnalysisForm(result);
+    document.getElementById('analysis-result').style.display = 'block';
+
+    // 요약 카드용 parsed 포맷 구성
+    const fakeParsed = {
+      product:      { productName: result.productName, styleCode: result.styleCode, factoryName: result.workshop, sizeRange: result.sizeRange.split(' / '), colors: result.colors.split(', '), dueDate: result.deadline },
+      materials:    result.materials.filter(m => m.type === 'fabric'),
+      trims:        result.materials.filter(m => m.type === 'trim'),
+      excludedItems: allExcluded,
+      warnings:     result.warnings || []
+    };
+    renderAiSummary(result, fakeParsed);
+    document.getElementById('ai-raw-text').textContent    = '[ Mock 데이터 — 실제 API 호출 없음 / 상의-리틀리본 기준 ]';
+    document.getElementById('ai-parsed-json').textContent = JSON.stringify(fakeParsed, null, 2);
+
+    setAiStatus('success', `Mock 분석 완료 — 원단 ${result.materials.filter(m=>m.type==='fabric').length}건 · 부자재 ${result.materials.filter(m=>m.type==='trim').length}건 · 제외 ${allExcluded.length}건`);
+    showToast('✅ Mock 분석이 완료되었습니다');
+  } finally {
+    btn.innerHTML = 'Mock 분석 (테스트용)';
+    btn.disabled  = false;
+  }
+}
+
+function fillAnalysisForm(data) {
+  document.getElementById('f-name').value     = data.productName  || '';
+  document.getElementById('f-code').value     = data.styleCode    || '';
+  document.getElementById('f-workshop').value = data.workshop     || '';
+  document.getElementById('f-manager').value  = data.managerName  || '';
+  document.getElementById('f-season').value   = data.season       || '';
+  document.getElementById('f-colors').value   = data.colors       || '';
+  document.getElementById('f-size').value     = data.sizeRange    || '';
+  document.getElementById('f-deadline').value = data.deadline     || '';
+  document.getElementById('f-notes').value    = data.notes        || '';
+  // 납기일자가 있으면 해당 필드 표시
+  if (data.deadline) {
+    document.getElementById('deadline-field').style.display = 'block';
+  }
+  renderMaterialRows('fabric', data.materials.filter(m => m.type==='fabric'));
+  renderMaterialRows('trim',   data.materials.filter(m => m.type==='trim'));
+}
+
+function renderMaterialRows(type, mats) {
+  const container = document.getElementById(type+'-rows');
+  container.innerHTML = '';
+  mats.forEach(m => addMaterialRowWithData(type, m));
+}
+
+function addMaterialRow(type) {
+  addMaterialRowWithData(type, { id:genId(), supplierName:'', itemName:'', color:'', consumption:'', unit:'YD', memo:'' });
+}
+
+const UNITS = ['YD','M','EA','PCS','SET','ROLL','BOX'];
+function addMaterialRowWithData(type, m) {
+  const container = document.getElementById(type+'-rows');
+  const row = document.createElement('div');
+  row.className = 'mat-row';
+  row.dataset.id = m.id || genId();
+  row.innerHTML = `
+    <input type="text" placeholder="업체명" value="${m.supplierName||''}" data-field="supplierName"/>
+    <input type="text" placeholder="${type==='fabric'?'원단명':'부자재명'}" value="${m.itemName||''}" data-field="itemName"/>
+    <input type="text" placeholder="컬러" value="${m.color||''}" data-field="color"/>
+    <input type="number" placeholder="요척" value="${m.consumption||''}" data-field="consumption" step="0.01"/>
+    <select data-field="unit">${UNITS.map(u=>`<option ${u===m.unit?'selected':''}>${u}</option>`).join('')}</select>
+    <button onclick="this.closest('.mat-row').remove()" style="background:#FEE2E2;border:none;border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px;color:#EF4444;">×</button>
+  `;
+  container.appendChild(row);
+}
+
+function getMaterialRows(type) {
+  const container = document.getElementById(type+'-rows');
+  return Array.from(container.querySelectorAll('.mat-row')).map(row => ({
+    id:               row.dataset.id || genId(),
+    type,
+    supplierName:     row.querySelector('[data-field=supplierName]').value.trim(),
+    supplierGroupKey: row.querySelector('[data-field=supplierName]').value.trim(), // 폼에서 직접입력 시 supplierName과 동일
+    itemName:         row.querySelector('[data-field=itemName]').value.trim(),
+    color:            row.querySelector('[data-field=color]').value.trim(),
+    consumption:      parseFloat(row.querySelector('[data-field=consumption]').value) || 0,
+    unit:             row.querySelector('[data-field=unit]').value,
+    memo:             ''
+  }));
+}
+
+function saveProduct() {
+  const name = document.getElementById('f-name').value.trim();
+  const code = document.getElementById('f-code').value.trim();
+  if(!name) { showToast('❗ 제품명(상품명)을 입력하세요'); return; }
+
+  const fabrics = getMaterialRows('fabric');
+  const trims   = getMaterialRows('trim');
+  // 저장 직전 고정값 항목 필터링 (사용자 수동 입력 포함)
+  const allMatsRaw = [...fabrics, ...trims];
+  const allMats    = allMatsRaw.filter(m => !isExcludedItem(m.itemName));
+  const removedCnt = allMatsRaw.length - allMats.length;
+  if (removedCnt > 0) showToast(`⚠️ 발주 제외 항목 ${removedCnt}건이 자동으로 제외되었습니다.`);
+
+  const hasEmptyConsumption = allMats.some(m => !m.consumption);
+  if(hasEmptyConsumption) { showToast('⚠️ 요척이 비어 있는 항목이 있습니다. 저장 후 확인하세요.'); }
+
+  const imgSrc = document.getElementById('preview-img').src || '';
+
+  const products = getProducts();
+  const existing = products.findIndex(p => p.styleCode === code && p.productName === name);
+
+  const product = {
+    id:            existing >= 0 ? products[existing].id : genId(),
+    productName:   name,
+    styleCode:     code,
+    workshop:      document.getElementById('f-workshop').value.trim(),
+    managerName:   document.getElementById('f-manager').value.trim(),
+    season:        document.getElementById('f-season').value.trim(),
+    colors:        document.getElementById('f-colors').value.trim(),
+    sizeRange:     document.getElementById('f-size').value.trim(),
+    deadline:      document.getElementById('f-deadline').value.trim(),
+    notes:         document.getElementById('f-notes').value.trim(),
+    thumbnailImage: imgSrc.startsWith('data:') ? imgSrc : '',
+    materials:     allMats,
+    createdAt:     existing >= 0 ? products[existing].createdAt : new Date().toISOString(),
+    updatedAt:     new Date().toISOString(),
+    lastReorderAt: existing >= 0 ? products[existing].lastReorderAt : null,
+    reorderCount:  existing >= 0 ? products[existing].reorderCount  : 0
+  };
+
+  if(existing >= 0) products[existing] = product;
+  else products.push(product);
+  saveProducts(products);
+
+  showToast('✅ 제품이 히스토리에 저장되었습니다');
+  resetUpload();
+  renderDashboard();
+}
+
+function resetUpload() {
+  document.getElementById('analysis-result').style.display   = 'none';
+  document.getElementById('preview-container').style.display = 'none';
+  document.getElementById('ai-status-bar').style.display     = 'none';
+  document.getElementById('ai-error-box').style.display      = 'none';
+  document.getElementById('ai-raw-viewer').style.display     = 'none';
+  document.getElementById('file-input').value = '';
+  currentAnalysis = null;
+}
+
+// ================================================================
+// CALCULATOR
+// ================================================================
+function renderCalculatorProductList() {
+  const products = getProducts();
+  const sel = document.getElementById('calc-product-select');
+  sel.innerHTML = '<option value="">-- 제품을 선택하세요 --</option>';
+  products.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id; opt.textContent = `${p.productName} (${p.styleCode||'-'})`;
+    sel.appendChild(opt);
+  });
+  if (currentCalcProduct) {
+    sel.value = currentCalcProduct.id;
+    onCalcProductSelect();
+  }
+}
+
+function onCalcProductSelect() {
+  const id = document.getElementById('calc-product-select').value;
+  if (!id) {
+    document.getElementById('calc-selected-info').style.display = 'none';
+    document.getElementById('color-qty-card').style.display     = 'none';
+    document.getElementById('calc-result-card').style.display   = 'none';
+    currentCalcProduct = null;
+    return;
+  }
+  const p = getProducts().find(x => x.id === id);
+  if (!p) return;
+  currentCalcProduct = p;
+  document.getElementById('calc-info-name').textContent   = p.productName;
+  document.getElementById('calc-info-code').textContent   = p.styleCode;
+  document.getElementById('calc-info-season').textContent = p.season;
+  document.getElementById('calc-selected-info').style.display = 'block';
+
+  // 제품 컬러 파싱 → colorQuantities 초기화
+  initColorQuantities(p);
+  renderColorQtyRows();
+  document.getElementById('color-qty-card').style.display  = 'block';
+  document.getElementById('calc-result-card').style.display = 'none';
+  currentCalcItems = null; // 새 제품 선택 시 이전 계산 초기화
+}
+
+/** 제품의 colors 문자열(또는 materials에서 추론) → colorQuantities 초기화 */
+function initColorQuantities(product) {
+  if (!product) { colorQuantities = []; return; }
+  let colorList = [];
+  // colors 필드에서 파싱 (string 또는 array 모두 처리)
+  if (product.colors) {
+    if (Array.isArray(product.colors)) {
+      colorList = product.colors.map(s => String(s).trim()).filter(Boolean);
+    } else {
+      colorList = String(product.colors).split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    }
+  }
+  // colors 없으면 materials의 color에서 유니크 추출
+  if (!colorList.length && product.materials) {
+    const seen = new Set();
+    (product.materials || []).forEach(m => { if (m.color) seen.add(m.color); });
+    colorList = [...seen];
+  }
+  // 기존 커스텀 항목 보존
+  const customRows = colorQuantities.filter(c => c.isCustom);
+  colorQuantities = [
+    ...colorList.map(name => ({
+      id:        'color-' + genId(),
+      colorName: name,
+      quantity:  0,
+      isCustom:  false,
+      isActive:  true
+    })),
+    ...customRows
+  ];
+}
+
+/** colorQuantities → DOM 렌더 */
+function renderColorQtyRows() {
+  const container = document.getElementById('color-qty-rows');
+  container.innerHTML = '';
+  colorQuantities.forEach((cq, idx) => {
+    const row = document.createElement('div');
+    row.className = 'color-qty-row';
+    row.dataset.id = cq.id;
+    row.innerHTML = `
+      <!-- 활성/비활성 토글 칩 -->
+      <span class="color-chip ${cq.isActive ? 'active' : 'inactive'}"
+        onclick="toggleColorActive('${cq.id}')" title="클릭하면 계산에서 제외/포함">
+        ${cq.isActive ? '✓' : '✕'} ${cq.colorName || '컬러명 없음'}
+      </span>
+      <!-- 컬러명 (커스텀이면 수정 가능) -->
+      ${cq.isCustom
+        ? `<input type="text" value="${cq.colorName}" placeholder="컬러명 입력"
+             style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;"
+             oninput="updateColorName('${cq.id}', this.value)"/>`
+        : `<span style="font-size:12px;color:var(--sub);">${cq.colorName}</span>`
+      }
+      <!-- 발주수량 입력 -->
+      <div style="position:relative;">
+        <input type="number" min="0" placeholder="수량" value="${cq.quantity || ''}"
+          style="width:100%;padding:5px 8px;border:1px solid ${cq.isActive?'var(--line)':'#E5E7EB'};
+                 border-radius:6px;font-size:13px;font-weight:600;
+                 color:${cq.isActive?'var(--text)':'#9CA3AF'};background:${cq.isActive?'#fff':'#F9FAFB'};"
+          oninput="updateColorQty('${cq.id}', this.value)"
+          ${cq.isActive ? '' : 'disabled'}/>
+      </div>
+      <!-- 삭제 (커스텀만) -->
+      ${cq.isCustom
+        ? `<button onclick="removeColorRow('${cq.id}')"
+             style="background:#FEE2E2;border:none;border-radius:6px;width:28px;height:28px;
+                    cursor:pointer;font-size:14px;color:#EF4444;flex-shrink:0;">×</button>`
+        : `<span style="width:28px;"></span>`
+      }
+    `;
+    container.appendChild(row);
+  });
+  updateTotalQty();
+}
+
+function toggleColorActive(id) {
+  const cq = colorQuantities.find(c => c.id === id);
+  if (!cq) return;
+  cq.isActive = !cq.isActive;
+  renderColorQtyRows();
+  runFullRecalc();
+}
+
+function updateColorQty(id, val) {
+  const cq = colorQuantities.find(c => c.id === id);
+  if (!cq) return;
+  const n = parseInt(val);
+  cq.quantity = isNaN(n) || n < 0 ? 0 : n;
+  updateTotalQty();
+  runFullRecalc();
+}
+
+function updateColorName(id, val) {
+  const cq = colorQuantities.find(c => c.id === id);
+  if (!cq) return;
+  cq.colorName = val.trim();
+  // 칩 텍스트만 즉시 업데이트
+  const chip = document.querySelector(`.color-qty-row[data-id="${id}"] .color-chip`);
+  if (chip) chip.textContent = `${cq.isActive?'✓':'✕'} ${cq.colorName || '컬러명 없음'}`;
+}
+
+function removeColorRow(id) {
+  colorQuantities = colorQuantities.filter(c => c.id !== id);
+  renderColorQtyRows();
+  onCalcChange();
+}
+
+function addCustomColorRow() {
+  colorQuantities.push({
+    id:        'custom-' + genId(),
+    colorName: '',
+    quantity:  0,
+    isCustom:  true,
+    isActive:  true
+  });
+  renderColorQtyRows();
+  // 방금 추가한 행의 컬러명 input에 포커스
+  const rows = document.querySelectorAll('.color-qty-row');
+  const last = rows[rows.length - 1];
+  if (last) {
+    const inp = last.querySelector('input[type=text]');
+    if (inp) inp.focus();
+  }
+}
+
+function updateTotalQty() {
+  // qty > 0 활성 컬러만 합산 (0수량 컬러는 총합에서 제외)
+  const total = getActiveColors(colorQuantities)
+    .reduce((s, c) => s + Number(c.quantity), 0);
+  const el = document.getElementById('calc-total-qty');
+  if (el) el.textContent = total.toLocaleString() + '장';
+}
+
+function setLoss(val) {
+  currentLossRate = val;
+  document.getElementById('loss-custom').value = '';
+  document.querySelectorAll('#loss-btns [data-loss]').forEach(b => {
+    b.className = parseInt(b.dataset.loss) === val ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+  });
+  onCalcChange();
+}
+
+function setLossCustom(val) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return;
+  currentLossRate = n;
+  document.querySelectorAll('#loss-btns [data-loss]').forEach(b => b.className = 'btn btn-outline btn-sm');
+  onCalcChange();
+}
+
+function onCalcChange() {
+  if (!currentCalcProduct) return;
+
+  const activeColors = getActiveColors(colorQuantities);
+  const badCustom    = colorQuantities.filter(c => c.isCustom && c.isActive && !c.colorName && Number(c.quantity) > 0);
+  if (badCustom.length) { showToast('⚠️ 컬러명이 비어 있는 직접입력 항목이 있습니다'); return; }
+  if (!activeColors.length) { document.getElementById('calc-result-card').style.display = 'none'; return; }
+
+  const roundingType = document.getElementById('rounding-type').value;
+
+  if (!currentCalcItems || currentCalcItems.length === 0) {
+    // 최초 계산: 자동 생성
+    const items = calculateReorderItemsByColor({
+      materials:       currentCalcProduct.materials || [],
+      colorQuantities: activeColors,
+      lossRate:        currentLossRate,
+      roundingType
+    });
+    currentCalcItems = items;
+  } else {
+    // 손실률/반올림 변경: 수동수정 수량은 유지, finalQuantity만 재계산
+    currentCalcItems = currentCalcItems.map(item => {
+      const qty   = Number(item.orderQuantity);
+      const final = applyRounding(qty * item.consumption * (1 + currentLossRate / 100), roundingType);
+      return { ...item, lossRate: currentLossRate, finalQuantity: final };
+    });
+  }
+
+  const totalQty = activeColors.reduce((s, c) => s + Number(c.quantity), 0);
+  renderCalcResult(currentCalcItems, totalQty, activeColors);
+}
+
+// 제품 선택/컬러 수량 변경 시 완전 재계산 (수동수정 초기화)
+function runFullRecalc() {
+  if (!currentCalcProduct) return;
+  const activeColors = getActiveColors(colorQuantities);
+  if (!activeColors.length) { document.getElementById('calc-result-card').style.display = 'none'; return; }
+  const roundingType = document.getElementById('rounding-type').value;
+  const items = calculateReorderItemsByColor({
+    materials:       currentCalcProduct.materials || [],
+    colorQuantities: activeColors,
+    lossRate:        currentLossRate,
+    roundingType
+  });
+  currentCalcItems = items;
+  const totalQty = activeColors.reduce((s, c) => s + Number(c.quantity), 0);
+  renderCalcResult(items, totalQty, activeColors);
+}
+
+function renderCalcResult(items, totalQty, activeColors) {
+  const card  = document.getElementById('calc-result-card');
+  const tbody = document.getElementById('calc-result-body');
+  card.style.display = 'block';
+
+  const colorSummary = activeColors.map(c => `${c.colorName} ${c.quantity}장`).join(' · ');
+  document.getElementById('calc-result-summary').textContent =
+    `총 ${totalQty.toLocaleString()}장 (${colorSummary}) | 손실률 ${currentLossRate}%`;
+
+  const typeLabel = t => t === 'fabric' ? '원단' : '부자재';
+
+  tbody.innerHTML = items.map((item, idx) => {
+    let statusBadge = '';
+    let rowClass    = !item.consumption ? 'result-highlight' : '';
+
+    if (item.colorMatchStatus === 'needsMatch') {
+      statusBadge = `<span style="font-size:10px;background:#FEF3C7;color:#92400E;padding:1px 5px;border-radius:4px;margin-left:4px;">⚠ 매칭 필요</span>`;
+      rowClass    = 'result-highlight';
+    } else if (item.colorMatchStatus === 'common') {
+      statusBadge = `<span style="font-size:10px;background:#EEF1FF;color:#4338CA;padding:1px 5px;border-radius:4px;margin-left:4px;">공통</span>`;
+    } else if (item.colorMatchStatus === 'trimDefault') {
+      statusBadge = `<span style="font-size:10px;background:#F0FDF4;color:#065F46;padding:1px 5px;border-radius:4px;margin-left:4px;">부자재</span>`;
+    }
+
+    const isManual     = item.orderQuantitySource === 'manual';
+    const manualBadge  = isManual
+      ? `<span style="font-size:10px;background:#FEF3C7;color:#92400E;padding:1px 5px;border-radius:4px;margin-left:3px;">수동</span>`
+      : '';
+    const revertBtn    = isManual
+      ? `<button onclick="revertItemQty(${idx})" title="자동값으로 되돌리기"
+           style="background:none;border:1px solid #D1D5DB;border-radius:4px;padding:1px 5px;
+                  font-size:10px;color:#6B7280;cursor:pointer;margin-left:3px;white-space:nowrap;">↺</button>`
+      : '';
+
+    // 발주수량 input
+    const qtyInput = `<input type="number" min="0" value="${item.orderQuantity}"
+      style="width:70px;padding:3px 6px;border:1px solid ${isManual?'#F59E0B':'var(--line)'};
+             border-radius:5px;font-size:12px;font-weight:600;text-align:right;
+             color:${isManual?'#92400E':'var(--text)'};background:${isManual?'#FFFBEB':'#fff'};"
+      oninput="updateItemQty(${idx}, this.value)"/>`;
+
+    return `<tr class="${rowClass}">
+      <td><span class="badge ${item.type==='fabric'?'badge-blue':'badge-green'}">${typeLabel(item.type)}</span></td>
+      <td>${item.supplierName}</td>
+      <td><strong>${item.itemName}</strong></td>
+      <td><span style="font-size:12px;color:var(--primary);font-weight:600;">${item.productColor}</span>${statusBadge}</td>
+      <td style="font-size:12px;color:var(--sub);">${item.color}</td>
+      <td>${item.consumption}</td>
+      <td style="white-space:nowrap;">${qtyInput}${manualBadge}${revertBtn}</td>
+      <td>${currentLossRate}%</td>
+      <td><strong style="color:var(--primary)" id="final-qty-${idx}">${item.finalQuantity}</strong></td>
+      <td>${item.unit}</td>
+    </tr>`;
+  }).join('');
+}
+
+/** 특정 행의 발주수량을 사용자가 직접 수정 */
+function updateItemQty(idx, val) {
+  if (!currentCalcItems || !currentCalcItems[idx]) return;
+  const item  = currentCalcItems[idx];
+  const qty   = Math.max(0, parseInt(val) || 0);
+  const roundingType = document.getElementById('rounding-type').value;
+  const final = applyRounding(qty * item.consumption * (1 + currentLossRate / 100), roundingType);
+
+  item.orderQuantity         = qty;
+  item.orderQuantitySource   = (qty === item.originalOrderQuantity) ? 'auto' : 'manual';
+  item.finalQuantity         = final;
+
+  // 최종 발주량 셀만 즉시 업데이트
+  const finalEl = document.getElementById(`final-qty-${idx}`);
+  if (finalEl) finalEl.textContent = final;
+
+  // 수동 배지와 input 테두리 색 갱신 (행 전체 재렌더 없이 경량 업데이트)
+  const tr      = document.querySelectorAll('#calc-result-body tr')[idx];
+  const inp     = tr?.querySelector('input[type=number]');
+  const isManual = item.orderQuantitySource === 'manual';
+  if (inp) {
+    inp.style.border      = `1px solid ${isManual?'#F59E0B':'var(--line)'}`;
+    inp.style.color       = isManual ? '#92400E' : 'var(--text)';
+    inp.style.background  = isManual ? '#FFFBEB' : '#fff';
+  }
+  // 수동 배지 갱신
+  const qtyCell = tr?.querySelector('td:nth-child(7)');
+  if (qtyCell) {
+    const existing = qtyCell.querySelectorAll('span, button');
+    existing.forEach(e => e.remove());
+    if (isManual) {
+      const badge  = document.createElement('span');
+      badge.style.cssText = 'font-size:10px;background:#FEF3C7;color:#92400E;padding:1px 5px;border-radius:4px;margin-left:3px;';
+      badge.textContent   = '수동';
+      const revert = document.createElement('button');
+      revert.title = '자동값으로 되돌리기';
+      revert.style.cssText = 'background:none;border:1px solid #D1D5DB;border-radius:4px;padding:1px 5px;font-size:10px;color:#6B7280;cursor:pointer;margin-left:3px;';
+      revert.textContent   = '↺';
+      revert.onclick = () => revertItemQty(idx);
+      qtyCell.appendChild(badge);
+      qtyCell.appendChild(revert);
+    }
+  }
+}
+
+/** 특정 행을 자동 계산값으로 되돌리기 */
+function revertItemQty(idx) {
+  if (!currentCalcItems || !currentCalcItems[idx]) return;
+  const item  = currentCalcItems[idx];
+  const qty   = item.originalOrderQuantity || 0;
+  const roundingType = document.getElementById('rounding-type').value;
+  const final = applyRounding(qty * item.consumption * (1 + currentLossRate / 100), roundingType);
+
+  item.orderQuantity       = qty;
+  item.orderQuantitySource = 'auto';
+  item.finalQuantity       = final;
+
+  // 해당 행만 재렌더
+  const activeColors = getActiveColors(colorQuantities);
+  const totalQty     = activeColors.reduce((s, c) => s + Number(c.quantity), 0);
+  renderCalcResult(currentCalcItems, totalQty, activeColors);
+}
+
+/** 전체 행을 자동값으로 되돌리기 */
+function revertAllQty() {
+  if (!currentCalcItems) return;
+  currentCalcItems = null; // 완전 재계산 트리거
+  runFullRecalc();
+  showToast('자동 계산값으로 되돌렸습니다');
+}
+
+function saveReorder() {
+  if (!currentCalcItems || !currentCalcProduct) { showToast('먼저 계산을 진행하세요'); return; }
+  const activeColors = getActiveColors(colorQuantities);
+  const totalQty     = activeColors.reduce((s, c) => s + Number(c.quantity), 0);
+  // currentCalcItems는 이미 수동수정값 반영됨
+  const messages     = generateSupplierMessages(currentCalcItems, new Date(), currentCalcProduct.productName);
+  const reorder = {
+    id:               genId(),
+    productId:        currentCalcProduct.id,
+    productName:      currentCalcProduct.productName,
+    orderQuantity:    totalQty,
+    colorQuantities:  activeColors,
+    lossRate:         currentLossRate,
+    roundingType:     document.getElementById('rounding-type').value,
+    calculatedItems:  currentCalcItems,  // 수동수정값 포함
+    supplierMessages: messages,
+    createdAt:        new Date().toISOString(),
+    memo:             ''
+  };
+  const reorders = getReorders();
+  reorders.push(reorder);
+  saveReorders(reorders);
+
+  const products = getProducts();
+  const pi = products.findIndex(p => p.id === currentCalcProduct.id);
+  if (pi >= 0) {
+    products[pi].reorderCount  = (products[pi].reorderCount || 0) + 1;
+    products[pi].lastReorderAt = reorder.createdAt;
+    saveProducts(products);
+  }
+  showToast('✅ 발주 내역이 저장되었습니다');
+}
+
+function goGenerateMessages() {
+  if (!currentCalcItems || !currentCalcProduct) { showToast('먼저 계산을 진행하세요'); return; }
+  const activeColors = getActiveColors(colorQuantities);
+  const totalQty     = activeColors.reduce((s, c) => s + Number(c.quantity), 0);
+  const messages     = generateSupplierMessages(currentCalcItems, new Date(), currentCalcProduct.productName);
+  sessionStorage.setItem('pendingMessages', JSON.stringify({
+    product:         currentCalcProduct,
+    qty:             totalQty,
+    colorQuantities: activeColors,
+    lossRate:        currentLossRate,
+    messages,
+    items:           currentCalcItems
+  }));
+  goPage('messages');
+}
+
+// ================================================================
+// MESSAGES
+// ================================================================
+function renderMessages() {
+  const raw = sessionStorage.getItem('pendingMessages');
+  if (!raw) {
+    document.getElementById('msg-empty').style.display = 'block';
+    document.getElementById('msg-content').style.display = 'none';
+    return;
+  }
+  document.getElementById('msg-empty').style.display = 'none';
+  document.getElementById('msg-content').style.display = 'block';
+  const data = JSON.parse(raw);
+
+  // 컬러별 수량 요약
+  const colorSummary = (data.colorQuantities || [])
+    .map(c => `${c.colorName} ${c.quantity}장`).join(' · ');
+  document.getElementById('msg-info').textContent =
+    `${data.product.productName} | 총 ${(data.qty||0).toLocaleString()}장${colorSummary ? ' ('+colorSummary+')' : ''} | 손실률 ${data.lossRate}%`;
+
+  const container = document.getElementById('msg-cards');
+  container.innerHTML = data.messages.map((m, i) => `
+    <div class="card" style="margin-bottom:12px;">
+      <div class="card-title" style="margin-bottom:10px;">
+        <span style="background:#F0FDF4;color:#065F46;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;">${m.supplierName}</span>
+        <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="copyMessage(${i})">📋 복사</button>
+      </div>
+      <textarea id="msg-text-${i}" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.9;font-family:inherit;resize:vertical;" rows="${m.message.split('\n').length+1}">${m.message}</textarea>
+    </div>
+  `).join('');
+}
+
+function copyMessage(idx) {
+  const ta = document.getElementById(`msg-text-${idx}`);
+  navigator.clipboard.writeText(ta.value).then(() => showToast('✅ 복사되었습니다'));
+}
+
+function copyAllMessages() {
+  const raw = sessionStorage.getItem('pendingMessages');
+  if (!raw) return;
+  const data = JSON.parse(raw);
+  const allText = data.messages.map((m, i) => {
+    const el = document.getElementById(`msg-text-${i}`);
+    return el ? el.value : m.message;
+  }).join('\n\n' + '='.repeat(30) + '\n\n');
+  navigator.clipboard.writeText(allText).then(() => showToast('✅ 전체 복사되었습니다'));
+}
+
+function saveReorderFromMessages() {
+  const raw = sessionStorage.getItem('pendingMessages');
+  if (!raw) return;
+  const data = JSON.parse(raw);
+  const reorder = {
+    id:               genId(),
+    productId:        data.product.id,
+    productName:      data.product.productName,
+    orderQuantity:    data.qty,
+    colorQuantities:  data.colorQuantities || [],
+    lossRate:         data.lossRate,
+    calculatedItems:  data.items,
+    supplierMessages: data.messages,
+    createdAt:        new Date().toISOString(),
+    memo:             ''
+  };
+  const reorders = getReorders();
+  if (reorders.some(r => r.id === reorder.id)) { showToast('이미 저장된 내역입니다'); return; }
+  reorders.push(reorder);
+  saveReorders(reorders);
+
+  const products = getProducts();
+  const pi = products.findIndex(p => p.id === data.product.id);
+  if (pi >= 0) {
+    products[pi].reorderCount  = (products[pi].reorderCount || 0) + 1;
+    products[pi].lastReorderAt = reorder.createdAt;
+    saveProducts(products);
+  }
+  showToast('✅ 발주 내역이 저장되었습니다');
+}
+
+// ================================================================
+// HISTORY
+// ================================================================
+function renderHistory() {
+  const products = getProducts();
+  const search   = (document.getElementById('history-search').value || '').toLowerCase();
+  const season   = document.getElementById('filter-season').value;
+  const manager  = document.getElementById('filter-manager').value;
+
+  // 시즌 옵션 재구성
+  const seasons = [...new Set(products.map(p => p.season).filter(Boolean))];
+  const sSel    = document.getElementById('filter-season');
+  const sVal    = sSel.value;
+  sSel.innerHTML = '<option value="">전체 시즌</option>' + seasons.map(s => `<option value="${s}" ${s===sVal?'selected':''}>${s}</option>`).join('');
+
+  // 담당자 옵션 재구성
+  const managers = [...new Set(products.map(p => p.managerName).filter(Boolean))];
+  const mSel     = document.getElementById('filter-manager');
+  const mVal     = mSel.value;
+  mSel.innerHTML = '<option value="">전체 담당자</option><option value="__none__">담당자 미지정</option>' +
+    managers.map(m => `<option value="${m}" ${m===mVal?'selected':''}>${m}</option>`).join('');
+
+  let filtered = products;
+  if (search) filtered = filtered.filter(p =>
+    (p.productName  || '').toLowerCase().includes(search) ||
+    (p.styleCode    || '').toLowerCase().includes(search) ||
+    (p.season       || '').toLowerCase().includes(search) ||
+    (p.managerName  || '').toLowerCase().includes(search) ||
+    (p.materials    || []).some(m =>
+      (m.supplierName || '').toLowerCase().includes(search) ||
+      (m.itemName     || '').toLowerCase().includes(search)
+    )
+  );
+  if (season)              filtered = filtered.filter(p => p.season === season);
+  if (manager === '__none__') filtered = filtered.filter(p => !p.managerName);
+  else if (manager)        filtered = filtered.filter(p => p.managerName === manager);
+
+  const grid = document.getElementById('history-grid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">
+      <svg class="empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" stroke-width="1.5"/><path d="M3 21a9 9 0 0118 0H3z" stroke-width="1.5"/></svg>
+      <h3>저장된 제품이 없습니다</h3>
+      <p>작업지시서를 업로드하고 첫 리오더 기준을 만들어보세요</p>
+      <button class="btn btn-primary" style="margin-top:16px;" onclick="goPage('upload')">작업지시서 업로드</button>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(p => `
+    <div class="product-card" onclick="openProductModal('${p.id}')">
+      <div class="product-thumb">${p.thumbnailImage ? `<img src="${p.thumbnailImage}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;"/>` : '👔'}</div>
+      <div class="product-name">${p.productName}</div>
+      <div class="product-code">${p.styleCode || '-'}</div>
+      ${p.managerName ? `<div style="font-size:11px;color:var(--primary);margin-top:3px;">👤 ${p.managerName}</div>` : ''}
+      <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
+        <span class="badge badge-blue">${p.season || '시즌 없음'}</span>
+        <span class="badge badge-gray">${(p.materials||[]).filter(m=>m.type==='fabric').length}원단</span>
+        <span class="badge badge-green">${(p.materials||[]).filter(m=>m.type==='trim').length}부자재</span>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:var(--sub);">
+        리오더 ${p.reorderCount||0}회 | 
+        ${p.lastReorderAt ? '최근: '+formatKoreanDate(new Date(p.lastReorderAt)) : '미발주'}
+      </div>
+    </div>
+  `).join('');
+}
+
+function openProductModal(id) {
+  const p = getProducts().find(x=>x.id===id);
+  if(!p) return;
+  selectedModalProductId = id;
+  document.getElementById('modal-name').textContent = p.productName;
+  document.getElementById('modal-code').textContent =
+    [p.styleCode, p.workshop ? '작업처: '+p.workshop : '', p.managerName ? '담당: '+p.managerName : '', p.season]
+    .filter(Boolean).join(' | ');
+
+  const fabrics = (p.materials||[]).filter(m=>m.type==='fabric');
+  const trims   = (p.materials||[]).filter(m=>m.type==='trim');
+  const reorders = getReorders().filter(r=>r.productId===id).reverse().slice(0,3);
+
+  document.getElementById('modal-content').innerHTML = `
+    <div style="margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px;">원단</div>
+      ${fabrics.length ? fabrics.map(m=>`<div style="font-size:13px;padding:4px 0;border-bottom:1px solid var(--line);">${m.supplierName} | ${m.itemName} ${m.color} | 요척 ${m.consumption}${m.unit}</div>`).join('') : '<p style="font-size:12px;color:var(--sub)">없음</p>'}
+    </div>
+    <div style="margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px;">부자재</div>
+      ${trims.length ? trims.map(m=>`<div style="font-size:13px;padding:4px 0;border-bottom:1px solid var(--line);">${m.supplierName} | ${m.itemName} ${m.color} | 요척 ${m.consumption}${m.unit}</div>`).join('') : '<p style="font-size:12px;color:var(--sub)">없음</p>'}
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px;">최근 발주 기록</div>
+      ${reorders.length ? reorders.map(r=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--line);">${formatKoreanDate(new Date(r.createdAt))} | ${r.orderQuantity.toLocaleString()}장 | 손실률 ${r.lossRate}%</div>`).join('') : '<p style="font-size:12px;color:var(--sub)">발주 기록 없음</p>'}
+    </div>
+  `;
+  document.getElementById('product-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('product-modal').classList.remove('open'); }
+
+function reorderFromModal() {
+  const p = getProducts().find(x=>x.id===selectedModalProductId);
+  if(!p) return;
+  closeModal();
+  currentCalcProduct = p;
+  goPage('calculator');
+  setTimeout(() => {
+    document.getElementById('calc-product-select').value = p.id;
+    onCalcProductSelect();
+  }, 50);
+}
+
+function deleteProductFromModal() {
+  showConfirm('제품 삭제', '이 제품을 히스토리에서 삭제하시겠습니까?', () => {
+    const products = getProducts().filter(p => p.id !== selectedModalProductId);
+    saveProducts(products);
+    closeModal();
+    renderHistory();
+    showToast('삭제되었습니다');
+  });
+}
+
+// ================================================================
+// MANAGERS PAGE
+// ================================================================
+let currentManager = '__all__'; // 현재 선택된 담당자 탭
+
+function renderManagers() {
+  const products  = getProducts();
+  const managers  = [...new Set(products.map(p => p.managerName || '').filter(Boolean))].sort();
+  const tabsEl    = document.getElementById('manager-tabs');
+  const gridEl    = document.getElementById('manager-product-grid');
+
+  // ── 탭 버튼 렌더 ────────────────────────────────────────────
+  const allTabs = ['__all__', ...managers, '__none__'];
+  const tabLabels = { '__all__': '전체', '__none__': '담당자 미지정' };
+
+  tabsEl.innerHTML = allTabs.map(key => {
+    const label  = tabLabels[key] || key;
+    const count  = key === '__all__'   ? products.length
+                 : key === '__none__'  ? products.filter(p => !p.managerName).length
+                 : products.filter(p => p.managerName === key).length;
+    const active = currentManager === key;
+    return `<button onclick="setManagerTab('${key}')"
+      style="padding:7px 16px;border-radius:20px;border:1px solid ${active?'var(--primary)':'var(--line)'};
+             background:${active?'var(--primary)':'var(--card)'};
+             color:${active?'#fff':'var(--sub)'};font-size:13px;font-weight:${active?'600':'500'};
+             cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px;">
+      ${key === '__none__' ? '' : key === '__all__' ? '' : '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke-width="2"/><path d="M4 20a8 8 0 0116 0" stroke-width="2"/></svg>'}
+      ${label}
+      <span style="background:${active?'rgba(255,255,255,.3)':'#F3F4F6'};color:${active?'#fff':'#6B7280'};
+             padding:1px 6px;border-radius:10px;font-size:11px;">${count}</span>
+    </button>`;
+  }).join('');
+
+  // ── 선택된 담당자의 제품 리스트 ──────────────────────────────
+  let filtered;
+  if      (currentManager === '__all__')  filtered = products;
+  else if (currentManager === '__none__') filtered = products.filter(p => !p.managerName);
+  else                                    filtered = products.filter(p => p.managerName === currentManager);
+
+  if (!filtered.length) {
+    gridEl.innerHTML = `<div class="empty" style="grid-column:1/-1;">
+      <svg class="empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" stroke-width="1.5"/><path d="M3 21a9 9 0 0118 0H3z" stroke-width="1.5"/></svg>
+      <h3>해당 담당자의 제품이 없습니다</h3>
+      <p>작업지시서를 업로드하고 담당자 정보를 저장하세요</p>
+    </div>`;
+    return;
+  }
+
+  gridEl.innerHTML = filtered.map(p => `
+    <div class="product-card">
+      <div class="product-thumb" style="height:80px;">${p.thumbnailImage ? `<img src="${p.thumbnailImage}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;"/>` : '👔'}</div>
+      <div class="product-name" style="font-size:13px;">${p.productName}</div>
+      <div class="product-code">${p.styleCode || '-'}</div>
+      <div style="margin-top:5px;font-size:11px;color:var(--sub);line-height:1.7;">
+        ${p.workshop ? `<div>작업처: ${p.workshop}</div>` : ''}
+        ${p.season   ? `<div>시즌: ${p.season}</div>` : ''}
+        <div>등록일: ${formatKoreanDate(new Date(p.createdAt))}</div>
+        <div>${p.lastReorderAt ? '최근 리오더: '+formatKoreanDate(new Date(p.lastReorderAt)) : '미발주'}</div>
+        <div>리오더 ${p.reorderCount||0}회</div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <button class="btn btn-outline btn-sm" onclick="openProductModal('${p.id}')">상세보기</button>
+        <button class="btn btn-primary btn-sm" onclick="reorderFromManagerPage('${p.id}')">🔄 리오더</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setManagerTab(key) {
+  currentManager = key;
+  renderManagers();
+}
+
+function reorderFromManagerPage(id) {
+  const p = getProducts().find(x => x.id === id);
+  if (!p) return;
+  currentCalcProduct = p;
+  goPage('calculator');
+  setTimeout(() => {
+    document.getElementById('calc-product-select').value = p.id;
+    onCalcProductSelect();
+  }, 50);
+}
+
+// ================================================================
+// ORDER HISTORY
+// ================================================================
+function renderOrders() {
+  const reorders = [...getReorders()].reverse();
+  const el = document.getElementById('order-list');
+  if (!reorders.length) {
+    el.innerHTML = `<div class="empty">
+      <svg class="empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke-width="1.5"/><rect x="9" y="3" width="6" height="4" rx="1" stroke-width="1.5"/></svg>
+      <h3>발주 기록이 없습니다</h3><p>리오더 계산 후 발주 내역을 저장하면 여기에 표시됩니다</p>
+    </div>`;
+    return;
+  }
+  el.innerHTML = reorders.map(r => {
+    const colorChips = (r.colorQuantities || []).map(c =>
+      `<span style="background:var(--primary-light);color:var(--primary);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;">${c.colorName} ${c.quantity}장</span>`
+    ).join(' ');
+    return `
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+        <div>
+          <div style="font-size:15px;font-weight:700;">${r.productName}</div>
+          <div style="font-size:12px;color:var(--sub);margin-top:2px;">${formatKoreanDate(new Date(r.createdAt))} | 총 ${(r.orderQuantity||0).toLocaleString()}장 | 손실률 ${r.lossRate}%</div>
+          ${colorChips ? `<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">${colorChips}</div>` : ''}
+        </div>
+        <button onclick="deleteReorder('${r.id}')" style="background:none;border:none;cursor:pointer;color:#D1D5DB;font-size:18px;">×</button>
+      </div>
+      <div style="overflow-x:auto;margin-bottom:12px;">
+        <table style="font-size:12px;">
+          <thead><tr><th>구분</th><th>업체</th><th>품목</th><th>제품컬러</th><th>원단/부자재컬러</th><th>발주수량</th><th>최종 발주량</th><th>단위</th></tr></thead>
+          <tbody>${(r.calculatedItems||[]).map(i=>`<tr>
+            <td><span class="badge ${i.type==='fabric'?'badge-blue':'badge-green'}">${i.type==='fabric'?'원단':'부자재'}</span></td>
+            <td>${i.supplierName}</td><td>${i.itemName}</td>
+            <td style="color:var(--primary);font-weight:600;">${i.productColor||'—'}</td>
+            <td style="color:var(--sub);font-size:11px;">${i.color}</td>
+            <td>${(i.orderQuantity||0).toLocaleString()}</td>
+            <td><strong>${i.finalQuantity}</strong></td><td>${i.unit}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+      ${(r.supplierMessages||[]).map((m,idx) => `
+        <div style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="badge badge-green">${m.supplierName}</span>
+            <button class="btn btn-outline btn-sm" onclick="copyOrderMsg('${r.id}',${idx})">복사</button>
+          </div>
+          <div class="msg-box" id="order-msg-${r.id}-${idx}">${m.message}</div>
+        </div>
+      `).join('')}
+    </div>`;
+  }).join('');
+}
+
+function copyOrderMsg(rid, idx) {
+  const el = document.getElementById(`order-msg-${rid}-${idx}`);
+  if(el) navigator.clipboard.writeText(el.textContent).then(()=>showToast('✅ 복사되었습니다'));
+}
+
+function deleteReorder(id) {
+  showConfirm('발주 기록 삭제', '이 발주 기록을 삭제하시겠습니까?', () => {
+    saveReorders(getReorders().filter(r=>r.id!==id));
+    renderOrders(); renderDashboard();
+    showToast('삭제되었습니다');
+  });
+}
+
+// ================================================================
+// INIT WITH SAMPLE DATA
+// ================================================================
+// 샘플 데이터: 하의-숄츠(7부치랭스) 작업지시서 기준 (O23P10G)
+// 실제 서비스 시 이 블록을 제거하거나 조건을 바꾸세요.
+function initSampleData() {
+  if(getProducts().length > 0) return;
+  const sample = {
+    id:            genId(),
+    productName:   '상의-리틀리본',
+    styleCode:     'O25ST10G',
+    workshop:      '내주',
+    managerName:   '박정은',
+    season:        '',
+    colors:        '#아이보리, #314핑크',
+    sizeRange:     '100 / 110 / 120 / 130 / 140',
+    deadline:      '',
+    notes:         '',
+    thumbnailImage: '',
+    materials: [
+      { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+        itemName: '20수 싱글', color: '#아이보리', consumption: 0.248, unit: 'Y', memo: '' },
+      { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+        itemName: '20수 싱글', color: '#314핑크', consumption: 0.248, unit: 'Y', memo: '' },
+      { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+        itemName: '1*1 rib',  color: '#아이보리', consumption: 0.015, unit: 'Y', memo: '최병희 이사님' },
+      { id: genId(), type: 'fabric', supplierName: '준나', supplierGroupKey: '준나',
+        itemName: '1*1 rib',  color: '#314핑크',  consumption: 0.015, unit: 'Y', memo: '최병희 이사님' },
+      { id: genId(), type: 'trim',   supplierName: '', supplierGroupKey: '',
+        itemName: '리본', color: '핑크', consumption: 4, unit: 'EA', memo: '중국 외' },
+      { id: genId(), type: 'trim',   supplierName: '', supplierGroupKey: '',
+        itemName: '리본', color: '레드', consumption: 3, unit: 'EA', memo: '중국 외' },
+    ],
+    createdAt:     new Date().toISOString(),
+    updatedAt:     new Date().toISOString(),
+    lastReorderAt: null,
+    reorderCount:  0
+  };
+  saveProducts([sample]);
+}
+
+// ================================================================
+// BOOT
+// ================================================================
+(function boot() {
+  // ── 1. 구버전 샘플 데이터 마이그레이션 ────────────────────────
+  try {
+    const products  = getProducts();
+    const OLD_NAMES = ['컬러즈 반팔 티셔츠', '하의-숄츠(7부치랭스)'];
+    if (products.length === 1 && OLD_NAMES.includes(products[0].productName)) {
+      localStorage.removeItem(KEYS.products);
+      localStorage.removeItem(KEYS.reorders);
+    }
+  } catch(e) { console.warn('[boot] 마이그레이션 오류:', e); }
+
+  // ── 2. 샘플 데이터 초기화 ────────────────────────────────────
+  try { initSampleData(); } catch(e) { console.warn('[boot] initSampleData 오류:', e); }
+
+  // ── 3. 사이드바 nav 이벤트 바인딩 ────────────────────────────
+  try {
+    document.querySelectorAll('.nav-item').forEach(el => {
+      el.addEventListener('click', () => {
+        try { goPage(el.dataset.page); }
+        catch(e) { console.error('[nav] goPage 오류:', e); }
+      });
+    });
+  } catch(e) { console.warn('[boot] nav 바인딩 오류:', e); }
+
+  // ── 4. 대시보드 초기 렌더 ────────────────────────────────────
+  try { renderDashboard(); } catch(e) { console.warn('[boot] renderDashboard 오류:', e); }
+
+  // ── 5. 디버그 상태 표시 바 ────────────────────────────────────
+  const dbBar = document.createElement('div');
+  dbBar.id = 'debug-bar';
+  dbBar.style.cssText = [
+    'position:fixed', 'bottom:0', 'left:0', 'right:0',
+    'background:rgba(17,24,39,0.88)', 'color:#6EE7B7',
+    'font-size:11px', 'font-family:monospace',
+    'padding:4px 12px', 'z-index:8888',
+    'display:flex', 'align-items:center', 'gap:16px',
+    'pointer-events:none'
+  ].join(';');
+  dbBar.innerHTML = `
+    <span>🟢 앱 로드 완료</span>
+    <span>현재 페이지: <strong id="debug-page">대시보드</strong></span>
+    <span style="color:#FCA5A5;" id="debug-err"></span>
+    <button onclick="document.getElementById('debug-bar').style.display='none'"
+      style="margin-left:auto;background:#374151;border:none;color:#9CA3AF;
+             padding:1px 8px;border-radius:4px;cursor:pointer;font-size:10px;pointer-events:auto;">
+      닫기
+    </button>
+  `;
+  document.body.appendChild(dbBar);
+
+  // 전역 에러 캐치 → 디버그 바에 표시
+  window.addEventListener('error', e => {
+    const errEl = document.getElementById('debug-err');
+    if (errEl) errEl.textContent = `⚠ ${e.message} (${e.filename?.split('/').pop()}:${e.lineno})`;
+    console.error('[GlobalError]', e);
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const errEl = document.getElementById('debug-err');
+    if (errEl) errEl.textContent = `⚠ Promise: ${e.reason}`;
+    console.error('[UnhandledPromise]', e.reason);
+  });
+
+  console.log('[boot] ✅ 리오더자동발주 앱 초기화 완료');
+})();
+
+// goPage에서 디버그 바 페이지명 업데이트
+const _origGoPage = goPage;
+goPage = function(page) {
+  try { _origGoPage(page); } catch(e) { console.error('[goPage]', e); }
+  const el = document.getElementById('debug-page');
+  const names = {
+    dashboard:'대시보드', upload:'작업지시서 업로드', calculator:'리오더 계산기',
+    messages:'발주문구 생성', history:'제품 히스토리', orders:'발주 기록', managers:'담당자'
+  };
+  if (el) el.textContent = names[page] || page;
+};
+</script>
+</body>
+</html>
